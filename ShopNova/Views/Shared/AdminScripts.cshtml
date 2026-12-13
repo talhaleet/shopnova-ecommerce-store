@@ -1,0 +1,926 @@
+@using System.Web
+@model IEnumerable<Trendora.Models.Product>
+
+
+@{
+    Layout = null;
+    var allCategories = ViewBag.Categories as List<Category> ?? new List<Category>();
+    var allCustomers = ViewBag.Customers as List<Customer> ?? new List<Customer>();
+    var allOrders = ViewBag.Orders as List<Order> ?? new List<Order>();
+
+    // Stats calculations
+    var totalProducts = Model?.Count() ?? 0;
+    var totalCategories = allCategories.Count;
+    var totalCustomers = (ViewBag.TotalCustomers ?? 1) - 1;
+    var totalOrders = ViewBag.TotalOrders ?? 0;
+    var totalRevenue = ViewBag.TotalRevenue ?? 0;
+
+    // For charts
+    var monthlySales = new[]
+    {
+        new { Month = "Jan", Sales = 45000 },
+        new { Month = "Feb", Sales = 52000 },
+        new { Month = "Mar", Sales = 48000 },
+        new { Month = "Apr", Sales = 61000 },
+        new { Month = "May", Sales = 55000 },
+        new { Month = "Jun", Sales = 72000 }
+    };
+
+    var categorySales = allCategories.Select(c => new
+    {
+        Category = c.Name,
+        Sales = (c.ProductQuantity) * 1200,
+        Products = c.ProductQuantity
+    }).ToList();
+}
+<script>
+
+    @functions {
+                    public string GetStatusClass(string status)
+                    {
+                                    return status switch
+                                    {
+                                                    "Pending" => "status-pending",
+                                                    "Processing" => "status-processing",
+                                                    "Shipped" => "status-shipped",
+                                                    "Delivered" => "status-delivered",
+                                                    "Cancelled" => "status-cancelled",
+                                                    _ => "bg-secondary"
+                                    };
+                    }
+    }
+
+    let salesChartInstance = null;
+    let categoryChartInstance = null;
+
+    function showToast(message, type = 'info') {
+        const icons = {
+            success: 'check-circle',
+            error: 'exclamation-circle',
+            info: 'info-circle',
+            warning: 'exclamation-triangle'
+        };
+
+        const colors = {
+            success: 'var(--success)',
+            error: 'var(--danger)',
+            info: 'var(--info)',
+            warning: 'var(--warning)'
+        };
+
+        const toast = document.createElement('div');
+        toast.className = `toast show toast-${type}`;
+        toast.setAttribute('role', 'alert');
+        toast.innerHTML = `
+            <div class="d-flex align-items-center">
+                <i class="fas fa-${icons[type] || icons.info} me-3" style="color: ${colors[type] || colors.info}; font-size: 1.35rem;"></i>
+                <div class="flex-grow-1">
+                    <div class="fw-bold">${type.charAt(0).toUpperCase() + type.slice(1)}</div>
+                    <div class="text-dark small">${message}</div>
+                </div>
+                <button type="button" class="btn-close ms-3" onclick="this.closest('.toast').remove()"></button>
+            </div>
+        `;
+
+        document.querySelector('.toast-container').appendChild(toast);
+
+        setTimeout(() => {
+            if (toast.parentNode) {
+                toast.remove();
+            }
+        }, 5000);
+    }
+
+    function showFormFeedback(form, message, type = 'success') {
+        if (!form) return;
+        let box = form.querySelector('.admin-form-feedback');
+        if (!box) {
+            box = document.createElement('div');
+            box.className = 'admin-form-feedback col-12';
+            form.prepend(box);
+        }
+        const alertClass = type === 'success' ? 'alert-success' : 'alert-danger';
+        const iconClass = type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle';
+        box.innerHTML = `
+            <div class="alert ${alertClass} alert-dismissible fade show d-flex align-items-center mb-3" role="alert">
+                <i class="fas ${iconClass} me-2 fs-5"></i>
+                <div><strong>${type === 'success' ? 'Success:' : 'Error:'}</strong> ${message}</div>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        `;
+        box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function setButtonLoading(btn, isLoading, loadingText) {
+        if (!btn) return;
+        if (isLoading) {
+            if (!btn.dataset.originalHtml) {
+                btn.dataset.originalHtml = btn.innerHTML;
+            }
+            btn.disabled = true;
+            btn.innerHTML = `<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>${loadingText}`;
+        } else {
+            btn.disabled = false;
+            if (btn.dataset.originalHtml) {
+                btn.innerHTML = btn.dataset.originalHtml;
+            }
+        }
+    }
+
+    function showLoading() {
+        document.getElementById('loadingSpinner').classList.add('active');
+    }
+
+    function hideLoading() {
+        document.getElementById('loadingSpinner').classList.remove('active');
+    }
+
+    // Show/hide sections
+    function showSection(sectionId) {
+        // Hide all management sections except recent orders
+        document.querySelectorAll('.management-section').forEach(section => {
+            if (section.id !== 'recentOrders' && section.id !== sectionId) {
+                section.style.display = 'none';
+            }
+        });
+
+        // Show target section
+        const section = document.getElementById(sectionId);
+        if (section) {
+            section.style.display = 'block';
+            section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    }
+
+    function hideSection(sectionId) {
+        const section = document.getElementById(sectionId);
+        if (section) {
+            section.style.display = 'none';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    }
+
+    // Search functionality
+    function setupSearch() {
+        // Product search
+        const productSearch = document.getElementById('productSearch');
+        if (productSearch) {
+            productSearch.addEventListener('keyup', function() {
+                searchTable('productsTable', this.value);
+            });
+        }
+
+        // Category search
+        const categorySearch = document.getElementById('categorySearch');
+        if (categorySearch) {
+            categorySearch.addEventListener('keyup', function() {
+                searchTable('categoriesTable', this.value);
+            });
+        }
+
+        // Order search
+        const orderSearch = document.getElementById('orderSearch');
+        if (orderSearch) {
+            orderSearch.addEventListener('keyup', function() {
+                searchTable('ordersTable', this.value);
+            });
+        }
+
+        // Customer search
+        const customerSearch = document.getElementById('customerSearch');
+        if (customerSearch) {
+            customerSearch.addEventListener('keyup', function() {
+                searchTable('customersTable', this.value);
+            });
+        }
+    }
+
+    function searchTable(tableId, searchText) {
+        const table = document.getElementById(tableId);
+        if (!table) return;
+
+        const filter = searchText.toLowerCase();
+        const rows = table.getElementsByTagName('tr');
+
+        for (let i = 1; i < rows.length; i++) {
+            const row = rows[i];
+            const cells = row.getElementsByTagName('td');
+            let found = false;
+
+            for (let j = 0; j < cells.length; j++) {
+                const cell = cells[j];
+                if (cell.textContent.toLowerCase().includes(filter)) {
+                    found = true;
+                    break;
+                }
+            }
+
+            row.style.display = found ? '' : 'none';
+        }
+    }
+
+    // Helper function to decode HTML entities
+    function decodeHtmlEntities(text) {
+        if (!text) return '';
+
+        const textArea = document.createElement('textarea');
+        textArea.innerHTML = text;
+        return textArea.value;
+    }
+
+    // Main edit product function
+    function editProduct(productId, name, categoryId, brand, price, originalPrice,
+                        color, gender, quantity, rating, size, isNew, isSale, description, imagePath) {
+
+        console.log('editProduct called with:', {
+            productId, name, categoryId, brand, price, originalPrice,
+            color, gender, quantity, rating, size, isNew, isSale,
+            description, imagePath
+        });
+
+        // Handle null/undefined values
+        const safeName = name || '';
+        const safeCategoryId = categoryId || '';
+        const safeBrand = brand || '';
+        const safePrice = price || 0;
+        const safeOriginalPrice = originalPrice || 0;
+        const safeColor = color || '';
+        const safeGender = gender || '';
+        const safeQuantity = quantity || 0;
+        const safeRating = rating || 0;
+        const safeSize = size && size !== 'null' && size !== 'undefined' ? size : '';
+        const safeIsNew = isNew && isNew !== 'null' && isNew !== 'undefined' ? isNew.toString().toLowerCase() : 'false';
+        const safeIsSale = isSale && isSale !== 'null' && isSale !== 'undefined' ? isSale.toString().toLowerCase() : 'false';
+        const safeDescription = description ? decodeHtmlEntities(description) : '';
+        const safeImagePath = imagePath && imagePath !== 'null' && imagePath !== 'undefined' && imagePath.trim() !== '' ? imagePath : '';
+
+        // Populate edit form fields
+        document.getElementById('editProductId').value = safeName ? productId : '';
+        document.getElementById('editName').value = safeName;
+        document.getElementById('editCategoryId').value = safeCategoryId;
+        document.getElementById('editBrand').value = safeBrand;
+        document.getElementById('editPrice').value = safePrice;
+        document.getElementById('editOriginalPrice').value = safeOriginalPrice;
+        document.getElementById('editColor').value = safeColor;
+        document.getElementById('editGender').value = safeGender;
+        document.getElementById('editQuantity').value = safeQuantity;
+        document.getElementById('editRating').value = safeRating;
+        document.getElementById('editSize').value = safeSize;
+        document.getElementById('editDescription').value = safeDescription;
+        document.getElementById('editIsNew').value = safeIsNew;
+        document.getElementById('editIsSale').value = safeIsSale;
+        const editStatusSelect = document.getElementById('editProductStatus');
+        if (editStatusSelect) {
+            editStatusSelect.value = safeIsSale === 'true' ? 'sale' : (safeIsNew === 'true' ? 'new' : 'simple');
+        }
+
+        // Update image preview
+        const imagePreview = document.getElementById('currentImagePreview');
+        if (safeImagePath) {
+            imagePreview.innerHTML = `
+                <div class="d-flex align-items-center mb-2">
+                    <img src="${safeImagePath}" width="60" height="60" class="rounded me-2 border" alt="Current image">
+                    <span class="text-muted small">Current image</span>
+                </div>
+            `;
+        } else {
+            imagePreview.innerHTML = '<span class="text-muted small">No image uploaded</span>';
+        }
+
+        // Show edit section
+        showSection('editProductSection');
+    }
+
+    // Add event listeners for edit buttons
+    function setupEditButtons() {
+        document.querySelectorAll('.edit-btn').forEach(button => {
+            button.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+
+                // Get data attributes
+                const productId = this.getAttribute('data-product-id');
+                const name = this.getAttribute('data-name');
+                const categoryId = this.getAttribute('data-category-id');
+                const brand = this.getAttribute('data-brand');
+                const price = this.getAttribute('data-price');
+                const originalPrice = this.getAttribute('data-original-price');
+                const color = this.getAttribute('data-color');
+                const gender = this.getAttribute('data-gender');
+                const quantity = this.getAttribute('data-quantity');
+                const rating = this.getAttribute('data-rating');
+                const size = this.getAttribute('data-size');
+                const isNew = this.getAttribute('data-isnew');
+                const isSale = this.getAttribute('data-issale');
+                const description = this.getAttribute('data-description');
+                const image = this.getAttribute('data-image');
+
+                console.log('Button clicked with data:', {
+                    productId, name, categoryId, brand, price, originalPrice,
+                    color, gender, quantity, rating, size, isNew, isSale,
+                    description, image
+                });
+
+                // Call edit function with all parameters
+                editProduct(productId, name, categoryId, brand, price, originalPrice,
+                           color, gender, quantity, rating, size, isNew, isSale, description, image);
+            });
+        });
+    }
+
+    // Product functions
+    async function deleteProduct(productId) {
+        if (!confirm('Are you sure you want to delete this product?')) return;
+
+        showLoading();
+        try {
+            const response = await fetch('/Admin/DeleteProduct', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+                },
+                body: `id=${productId}`
+            });
+
+            if (response.ok) {
+                showToast('Product deleted successfully!', 'success');
+                setTimeout(() => location.reload(), 1000);
+            } else {
+                showToast('Failed to delete product', 'error');
+            }
+        } catch (error) {
+            showToast('Error deleting product: ' + error.message, 'error');
+        } finally {
+            hideLoading();
+        }
+    }
+
+    // Category functions
+    async function deleteCategory(categoryId) {
+        if (!confirm('Are you sure you want to delete this category? This will remove the category from all products.')) return;
+
+        showLoading();
+        try {
+            const response = await fetch('/Admin/DeleteCategory', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+                },
+                body: `id=${categoryId}&deleteProducts=false`
+            });
+
+            if (response.ok) {
+                showToast('Category deleted successfully!', 'success');
+                setTimeout(() => location.reload(), 1000);
+            } else {
+                showToast('Failed to delete category', 'error');
+            }
+        } catch (error) {
+            showToast('Error deleting category: ' + error.message, 'error');
+        } finally {
+            hideLoading();
+        }
+    }
+
+    function syncProductStatus(status, isNewId, isSaleId) {
+        const isNewEl = document.getElementById(isNewId);
+        const isSaleEl = document.getElementById(isSaleId);
+        if (isNewEl) isNewEl.value = status === 'new' ? 'true' : 'false';
+        if (isSaleEl) isSaleEl.value = status === 'sale' ? 'true' : 'false';
+    }
+
+    async function toggleFeaturedProduct(productId, btn) {
+        if (!btn || btn.disabled) return;
+        btn.disabled = true;
+        try {
+            const formData = new FormData();
+            formData.append('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]').value);
+
+            const response = await fetch(`/Admin/ToggleFeaturedProduct/${productId}`, {
+                method: 'POST',
+                body: formData
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                const icon = btn.querySelector('i');
+                const label = btn.querySelector('span');
+                if (data.isFeatured) {
+                    btn.className = 'btn btn-sm btn-warning text-dark';
+                    if (icon) icon.className = 'fas fa-star me-1';
+                    if (label) label.textContent = 'Featured';
+                } else {
+                    btn.className = 'btn btn-sm btn-outline-secondary';
+                    if (icon) icon.className = 'far fa-star me-1';
+                    if (label) label.textContent = 'Feature';
+                }
+                if (typeof data.count === 'number') {
+                    const countEl = document.getElementById('featuredCountHeader');
+                    if (countEl) countEl.textContent = data.count;
+                }
+                showToast(data.message, 'success');
+            } else {
+                showToast(data.message || 'Failed to update featured status', 'error');
+            }
+        } catch (error) {
+            showToast('Error updating featured product: ' + error.message, 'error');
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    async function toggleTrendingProduct(productId, btn) {
+        if (!btn || btn.disabled) return;
+        btn.disabled = true;
+        try {
+            const formData = new FormData();
+            formData.append('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]').value);
+
+            const response = await fetch(`/Admin/ToggleTrendingProduct/${productId}`, {
+                method: 'POST',
+                body: formData
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                const label = btn.querySelector('span');
+                if (data.isTrending) {
+                    btn.className = 'btn btn-sm btn-danger';
+                    if (label) label.textContent = 'Trending';
+                } else {
+                    btn.className = 'btn btn-sm btn-outline-secondary';
+                    if (label) label.textContent = 'Trend';
+                }
+                if (typeof data.count === 'number') {
+                    const countEl = document.getElementById('trendingCountHeader');
+                    if (countEl) countEl.textContent = data.count;
+                }
+                showToast(data.message, 'success');
+            } else {
+                showToast(data.message || 'Failed to update trending status', 'error');
+            }
+        } catch (error) {
+            showToast('Error updating trending product: ' + error.message, 'error');
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    function editCategoryFromBtn(btn) {
+        if (!btn) return;
+        const categoryId = btn.getAttribute('data-category-id') || '';
+        const name = btn.getAttribute('data-name') || '';
+        const description = btn.getAttribute('data-description') || '';
+        const isActive = btn.getAttribute('data-is-active') || 'true';
+        const isNew = btn.getAttribute('data-is-new') || 'false';
+        const isSale = btn.getAttribute('data-is-sale') || 'false';
+        const imagePath = btn.getAttribute('data-image-path') || '';
+
+        document.getElementById('editCatId').value = categoryId;
+        document.getElementById('editCatName').value = name;
+        document.getElementById('editCatDescription').value = description;
+        document.getElementById('editCatIsActive').value = isActive;
+        document.getElementById('editCatIsNew').value = isNew;
+        document.getElementById('editCatIsSale').value = isSale;
+
+        const preview = document.getElementById('currentCategoryImagePreview');
+        if (preview) {
+            if (imagePath) {
+                preview.innerHTML = `<img src="${imagePath}" width="80" height="80" class="rounded border" alt="Current Category Image">`;
+            } else {
+                preview.innerHTML = `<span class="text-muted small">No image uploaded</span>`;
+            }
+        }
+
+        const editForm = document.getElementById('editCategoryForm');
+        if (editForm) {
+            const oldFeedback = editForm.querySelector('.admin-form-feedback');
+            if (oldFeedback) oldFeedback.remove();
+            editForm.dataset.submitting = 'false';
+        }
+
+        showSection('editCategorySection');
+    }
+
+    // Order functions
+    async function updateOrderStatus(orderId, newStatus) {
+        if (!confirm(`Change order status to ${newStatus}?`)) return;
+
+        showLoading();
+        try {
+            const formData = new FormData();
+            formData.append('orderId', orderId);
+            formData.append('newStatus', newStatus);
+            formData.append('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]').value);
+
+            const response = await fetch('/Admin/UpdateOrderStatus', {
+                method: 'POST',
+                body: formData
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                showToast('Order status updated successfully!', 'success');
+                setTimeout(() => location.reload(), 1000);
+            } else {
+                showToast(data.message || 'Failed to update status', 'error');
+            }
+        } catch (error) {
+            showToast('Error updating status', 'error');
+        } finally {
+            hideLoading();
+        }
+    }
+
+    function viewOrderDetails(orderId) {
+        // Implement order details view
+        showToast('Viewing order details for #' + orderId, 'info');
+    }
+
+    // Customer functions
+    async function deleteCustomer(customerId) {
+        if (!confirm('Are you sure you want to delete this customer?')) return;
+
+        showLoading();
+        try {
+            const response = await fetch('/Admin/DeleteCustomer', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+                },
+                body: `id=${customerId}`
+            });
+
+            if (response.ok) {
+                showToast('Customer deleted successfully!', 'success');
+                setTimeout(() => location.reload(), 1000);
+            } else {
+                showToast('Failed to delete customer', 'error');
+            }
+        } catch (error) {
+            showToast('Error deleting customer: ' + error.message, 'error');
+        } finally {
+            hideLoading();
+        }
+    }
+
+    // Form submissions
+    function setupFormSubmissions() {
+        // Add Product Form
+        const addProductForm = document.getElementById('addProductForm');
+        if (addProductForm) {
+            addProductForm.addEventListener('submit', async function(e) {
+                e.preventDefault();
+                if (this.dataset.submitting === 'true') return;
+
+                const submitBtn = this.querySelector('button[type="submit"]');
+                this.dataset.submitting = 'true';
+                setButtonLoading(submitBtn, true, 'Adding Product...');
+                showLoading();
+
+                try {
+                    const formData = new FormData(this);
+                    const response = await fetch('/Admin/CreateProduct', {
+                        method: 'POST',
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                        body: formData
+                    });
+                    const data = await response.json().catch(() => ({ success: response.ok }));
+
+                    if (response.ok && data.success !== false) {
+                        this.reset();
+                        showFormFeedback(this, data.message || 'Product added successfully! Refreshing dashboard...', 'success');
+                        showToast(data.message || 'Product added successfully!', 'success');
+                        setTimeout(() => location.reload(), 1200);
+                    } else {
+                        this.dataset.submitting = 'false';
+                        setButtonLoading(submitBtn, false);
+                        showFormFeedback(this, data.message || 'Failed to add product. Please check all required fields and try again.', 'error');
+                        showToast(data.message || 'Failed to add product', 'error');
+                    }
+                } catch (error) {
+                    this.dataset.submitting = 'false';
+                    setButtonLoading(submitBtn, false);
+                    showFormFeedback(this, 'Error adding product: ' + error.message, 'error');
+                    showToast('Error adding product: ' + error.message, 'error');
+                } finally {
+                    hideLoading();
+                }
+            });
+        }
+
+        // Edit Product Form
+        const editProductForm = document.getElementById('editProductForm');
+        if (editProductForm) {
+            editProductForm.addEventListener('submit', async function(e) {
+                e.preventDefault();
+                if (this.dataset.submitting === 'true') return;
+
+                const submitBtn = this.querySelector('button[type="submit"]');
+                this.dataset.submitting = 'true';
+                setButtonLoading(submitBtn, true, 'Updating Product...');
+                showLoading();
+
+                try {
+                    const formData = new FormData(this);
+                    const response = await fetch('/Admin/UpdateProduct', {
+                        method: 'POST',
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                        body: formData
+                    });
+                    const data = await response.json().catch(() => ({ success: response.ok }));
+
+                    if (response.ok && data.success !== false) {
+                        showFormFeedback(this, data.message || 'Product updated successfully! Refreshing dashboard...', 'success');
+                        showToast(data.message || 'Product updated successfully!', 'success');
+                        setTimeout(() => location.reload(), 1200);
+                    } else {
+                        this.dataset.submitting = 'false';
+                        setButtonLoading(submitBtn, false);
+                        showFormFeedback(this, data.message || 'Failed to update product. Please try again.', 'error');
+                        showToast(data.message || 'Failed to update product', 'error');
+                    }
+                } catch (error) {
+                    this.dataset.submitting = 'false';
+                    setButtonLoading(submitBtn, false);
+                    showFormFeedback(this, 'Error updating product: ' + error.message, 'error');
+                    showToast('Error updating product: ' + error.message, 'error');
+                } finally {
+                    hideLoading();
+                }
+            });
+        }
+
+        // Add Category Form
+        const addCategoryForm = document.getElementById('addCategoryFormSubmit');
+        if (addCategoryForm) {
+            addCategoryForm.addEventListener('submit', async function(e) {
+                e.preventDefault();
+                if (this.dataset.submitting === 'true') return;
+
+                const submitBtn = this.querySelector('button[type="submit"]');
+                this.dataset.submitting = 'true';
+                setButtonLoading(submitBtn, true, 'Adding Category...');
+                showLoading();
+
+                try {
+                    const formData = new FormData(this);
+                    const response = await fetch('/Admin/CreateCategory', {
+                        method: 'POST',
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                        body: formData
+                    });
+                    const data = await response.json().catch(() => ({ success: response.ok }));
+
+                    if (response.ok && data.success !== false) {
+                        this.reset();
+                        showFormFeedback(this, data.message || 'Category added successfully! Refreshing dashboard...', 'success');
+                        showToast(data.message || 'Category added successfully!', 'success');
+                        setTimeout(() => location.reload(), 1200);
+                    } else {
+                        this.dataset.submitting = 'false';
+                        setButtonLoading(submitBtn, false);
+                        showFormFeedback(this, data.message || 'Failed to add category. Please try again.', 'error');
+                        showToast(data.message || 'Failed to add category', 'error');
+                    }
+                } catch (error) {
+                    this.dataset.submitting = 'false';
+                    setButtonLoading(submitBtn, false);
+                    showFormFeedback(this, 'Error adding category: ' + error.message, 'error');
+                    showToast('Error adding category: ' + error.message, 'error');
+                } finally {
+                    hideLoading();
+                }
+            });
+        }
+
+        // Edit Category Form
+        const editCategoryForm = document.getElementById('editCategoryForm');
+        if (editCategoryForm) {
+            editCategoryForm.addEventListener('submit', async function(e) {
+                e.preventDefault();
+                if (this.dataset.submitting === 'true') return;
+
+                const submitBtn = this.querySelector('button[type="submit"]');
+                this.dataset.submitting = 'true';
+                setButtonLoading(submitBtn, true, 'Updating Category...');
+                showLoading();
+
+                try {
+                    const formData = new FormData(this);
+                    const response = await fetch('/Admin/UpdateCategory', {
+                        method: 'POST',
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                        body: formData
+                    });
+                    const data = await response.json().catch(() => ({ success: response.ok }));
+
+                    if (response.ok && data.success !== false) {
+                        showFormFeedback(this, data.message || 'Category updated successfully! Refreshing dashboard...', 'success');
+                        showToast(data.message || 'Category updated successfully!', 'success');
+                        setTimeout(() => location.reload(), 1200);
+                    } else {
+                        this.dataset.submitting = 'false';
+                        setButtonLoading(submitBtn, false);
+                        showFormFeedback(this, data.message || 'Failed to update category. Please try again.', 'error');
+                        showToast(data.message || 'Failed to update category', 'error');
+                    }
+                } catch (error) {
+                    this.dataset.submitting = 'false';
+                    setButtonLoading(submitBtn, false);
+                    showFormFeedback(this, 'Error updating category: ' + error.message, 'error');
+                    showToast('Error updating category: ' + error.message, 'error');
+                } finally {
+                    hideLoading();
+                }
+            });
+        }
+    }
+
+    // Charts initialization
+    function initializeCharts() {
+        // Sales Chart (real data from AdminController)
+        const salesCanvas = document.getElementById('salesChart');
+        if (salesCanvas) {
+            const salesCtx = salesCanvas.getContext('2d');
+            const salesData = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(ViewBag.SalesChartData ?? new List<object>()));
+
+            salesChartInstance = new Chart(salesCtx, {
+                type: 'line',
+                data: {
+                    labels: salesData.map(d => d.Label),
+                    datasets: [{
+                        label: 'Sales (Rs)',
+                        data: salesData.map(d => d.Sales),
+                        borderColor: '#4361ee',
+                        backgroundColor: 'rgba(67, 97, 238, 0.1)',
+                        borderWidth: 2,
+                        tension: 0.35,
+                        fill: true,
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function (ctx) {
+                                    return 'Sales: Rs ' + Number(ctx.parsed.y || 0).toLocaleString();
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            suggestedMax: 1000,
+                            grid: { color: 'rgba(0, 0, 0, 0.05)' },
+                            ticks: {
+                                callback: function (value) {
+                                    return 'Rs ' + Number(value).toLocaleString();
+                                }
+                            }
+                        },
+                        x: {
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Category Chart (real revenue or product counts per category)
+        const categoryCanvas = document.getElementById('categoryChart');
+        if (categoryCanvas) {
+            const categoryCtx = categoryCanvas.getContext('2d');
+            const categoryPayload = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(ViewBag.CategoryChartData ?? new { mode = "products", items = new List<object>() }));
+            const items = categoryPayload.items || [];
+            const mode = categoryPayload.mode || 'products';
+
+            const titleEl = document.getElementById('categoryChartTitle');
+            if (titleEl) {
+                titleEl.textContent = mode === 'revenue' ? 'Top Categories (Sales)' : 'Top Categories (Products)';
+            }
+
+            const hasData = items.length > 0;
+            const labels = hasData ? items.map(d => d.Category) : ['No Categories Yet'];
+            const values = hasData ? items.map(d => d.Value) : [1];
+            const colors = hasData
+                ? ['#4361ee', '#06d6a0', '#118ab2', '#ffd166', '#ef476f', '#8a2be2', '#f77f00', '#2ec4b6']
+                : ['#e9ecef'];
+
+            categoryChartInstance = new Chart(categoryCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: values,
+                        backgroundColor: colors,
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                padding: 20,
+                                usePointStyle: true
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function (ctx) {
+                                    if (!hasData) return 'No data yet';
+                                    const item = items[ctx.dataIndex];
+                                    if (mode === 'revenue') {
+                                        return `${item.Category}: Rs ${Number(item.Revenue || 0).toLocaleString()} (${item.Products} products)`;
+                                    }
+                                    return `${item.Category}: ${item.Products} ${item.Products === 1 ? 'product' : 'products'}`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    }
+
+    async function updateChartData(period) {
+        if (!salesChartInstance) return;
+        try {
+            const response = await fetch(`/Admin/GetSalesOverview?period=${encodeURIComponent(period)}`);
+            if (!response.ok) throw new Error('Failed to load sales data');
+            const data = await response.json();
+
+            salesChartInstance.data.labels = data.map(d => d.label ?? d.Label);
+            salesChartInstance.data.datasets[0].data = data.map(d => d.sales ?? d.Sales);
+            salesChartInstance.update();
+        } catch (err) {
+            showToast('Could not load sales overview data.', 'error');
+        }
+    }
+
+    // Initialize everything when DOM is loaded
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('DOM loaded, initializing...');
+
+        // Initialize charts
+        initializeCharts();
+
+        // Setup search functionality
+        setupSearch();
+
+        // Setup form submissions
+        setupFormSubmissions();
+
+        // Setup edit buttons - this is crucial!
+        setupEditButtons();
+
+        console.log('Edit buttons setup complete. Found', document.querySelectorAll('.edit-btn').length, 'buttons');
+
+        // Show any messages from TempData
+        @if (TempData["SuccessMessage"] != null)
+        {
+                        <text>showToast('@TempData["SuccessMessage"]', 'success');</text>
+        }
+        @if (TempData["ErrorMessage"] != null)
+        {
+                        <text>showToast('@TempData["ErrorMessage"]', 'error');</text>
+        }
+
+        // Add intersection observer for animations
+        const observerOptions = {
+            threshold: 0.1,
+            rootMargin: '0px 0px -50px 0px'
+        };
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('fade-in');
+                }
+            });
+        }, observerOptions);
+
+        document.querySelectorAll('.stat-card, .action-card, .chart-container').forEach(el => {
+            observer.observe(el);
+        });
+
+        // Make recent orders section always visible
+        document.getElementById('recentOrders').style.display = 'block';
+    });
+
+</script>
+
+

@@ -1,0 +1,93 @@
+@model Trendora.Models.Order
+@inject Trendora.Services.ISiteSettingsService SiteSettingsService
+@{
+    ViewData["Title"] = "Order Confirmed";
+    var siteSettings = SiteSettingsService.GetSettings();
+    var currency = siteSettings.CurrencySymbol;
+}
+
+<section class="py-5 bg-light" style="min-height: 75vh;">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-7 col-md-9">
+                <div class="card border-0 shadow-sm rounded-4">
+                    <div class="card-body p-4 p-md-5">
+
+                        <!-- Simple Success Header -->
+                        <div class="text-center mb-4">
+                            <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-success bg-opacity-10 text-success mb-3"
+                                 style="width: 72px; height: 72px;">
+                                <i class="fas fa-check fa-2x"></i>
+                            </div>
+                            <h2 class="fw-bold mb-2">Order Confirmed!</h2>
+                            <p class="text-muted mb-0">
+                                Thank you for your order. A confirmation email has been sent to you, and your order will be delivered in <strong>@siteSettings.DeliveryDaysText</strong>.
+                            </p>
+                        </div>
+
+                        <!-- Compact Order Summary -->
+                        <div class="bg-light rounded-3 p-3 p-md-4 mb-4">
+                            <div class="row g-3 small">
+                                <div class="col-6">
+                                    <div class="text-muted">Order Number</div>
+                                    <div class="fw-bold">#@Model.OrderNumber</div>
+                                </div>
+                                <div class="col-6 text-end">
+                                    <div class="text-muted">Order Date</div>
+                                    <div class="fw-semibold">@Model.OrderDate.ToString("MMM dd, yyyy")</div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="text-muted">Payment Method</div>
+                                    <div class="fw-semibold">@Model.PaymentMethod</div>
+                                </div>
+                                <div class="col-6 text-end">
+                                    <div class="text-muted">Status</div>
+                                    <span class="badge bg-warning text-dark">@Model.Status</span>
+                                </div>
+                                <div class="col-12 border-top pt-2">
+                                    <div class="text-muted">Shipping Address</div>
+                                    <div class="fw-medium">@Model.ShippingAddress</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Simple Itemized List -->
+                        @if (Model.OrderItems != null && Model.OrderItems.Any())
+                        {
+                            <div class="mb-4">
+                                <h6 class="fw-bold mb-3">Order Summary</h6>
+                                <ul class="list-group list-group-flush">
+                                    @foreach (var item in Model.OrderItems)
+                                    {
+                                        <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                                            <div>
+                                                <div class="fw-medium">@item.ProductName</div>
+                                                <small class="text-muted">Qty: @item.Quantity &times; @currency @item.UnitPrice.ToString("N2")</small>
+                                            </div>
+                                            <span class="fw-semibold">@currency @item.TotalPrice.ToString("N2")</span>
+                                        </li>
+                                    }
+                                    <li class="list-group-item px-0 d-flex justify-content-between align-items-center border-top pt-3">
+                                        <span class="fw-bold fs-6">Total</span>
+                                        <span class="fw-bold fs-5 text-dark">@currency @Model.Total.ToString("N2")</span>
+                                    </li>
+                                </ul>
+                            </div>
+                        }
+
+                        <!-- Clean Action Buttons -->
+                        <div class="d-grid d-sm-flex justify-content-sm-center gap-2 pt-2">
+                            <a href="/Explore/" class="btn btn-dark px-4 py-2">
+                                <i class="fas fa-shopping-bag me-2"></i>Continue Shopping
+                            </a>
+                            <a href="/Account/" class="btn btn-outline-dark px-4 py-2">
+                                <i class="fas fa-receipt me-2"></i>My Orders
+                            </a>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

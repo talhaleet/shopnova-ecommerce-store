@@ -1,0 +1,146 @@
+@inject Trendora.Services.ISiteSettingsService SiteSettingsService
+@{
+    var s = SiteSettingsService.GetSettings();
+    var features = new[] { s.SaleFeature1, s.SaleFeature2, s.SaleFeature3, s.SaleFeature4 }
+        .Where(f => !string.IsNullOrWhiteSpace(f))
+        .ToList();
+}
+<section class="brand-promotion-section py-5">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-lg-6 mb-4 mb-lg-0">
+                <div class="video-promo-container position-relative rounded-3 overflow-hidden shadow-lg">
+                    <video src="@s.SaleVideoUrl"
+                           class="w-100"
+                           autoplay
+                           muted
+                           loop
+                           playsinline
+                           poster="https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&w=800&q=80">
+                    </video>
+                </div>
+            </div>
+            <div class="col-lg-6 ps-lg-5">
+                <div class="promo-content">
+                    @if (!string.IsNullOrWhiteSpace(s.SaleBadgeText))
+                    {
+                        <div class="d-inline-block mb-3">
+                            <span class="badge bg-danger fs-6 px-4 py-2">
+                                @s.SaleBadgeText
+                            </span>
+                        </div>
+                    }
+                    <h2 class="display-5 fw-bold mb-3">
+                        <span class="text-primary">@s.SaleTitleHighlight</span> @s.SaleTitleMain
+                    </h2>
+                    <div class="sale-percentage mb-4">
+                        <span class="display-1 fw-bolder text-danger">@s.SaleDiscountText</span>
+                        <span class="fs-3 fw-bold ms-2">@s.SaleDiscountSuffix</span>
+                    </div>
+                    <div class="promo-details mb-4">
+                        <p class="fs-5 mb-4">@s.SaleDescription</p>
+
+                        @if (features.Any())
+                        {
+                            <ul class="list-unstyled">
+                                @foreach (var feature in features)
+                                {
+                                    var colonIdx = feature.IndexOf(':');
+                                    <li class="mb-2">
+                                        <i class="fas fa-check-circle text-success me-2"></i>
+                                        @if (colonIdx > 0)
+                                        {
+                                            <strong>@feature.Substring(0, colonIdx + 1)</strong>@feature.Substring(colonIdx + 1)
+                                        }
+                                        else
+                                        {
+                                            @feature
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                    <div class="countdown-timer mb-4" id="saleCountdownContainer" data-sale-end="@s.SaleEndDate.ToString("yyyy-MM-ddTHH:mm:ss")">
+                        <p class="text-muted mb-3">
+                            <i class="fas fa-clock me-2" style="color: var(--accent-color);"></i>
+                            <span class="fw-semibold">Offer ends in:</span>
+                        </p>
+                        <div class="d-flex justify-content-center justify-content-lg-start gap-3">
+                            <div class="countdown-box">
+                                <div id="countdown-days" class="countdown-value fs-2 fw-bold">00</div>
+                                <div class="countdown-label">Days</div>
+                            </div>
+                            <div class="countdown-box">
+                                <div id="countdown-hours" class="countdown-value fs-2 fw-bold">00</div>
+                                <div class="countdown-label">Hours</div>
+                            </div>
+                            <div class="countdown-box">
+                                <div id="countdown-minutes" class="countdown-value fs-2 fw-bold">00</div>
+                                <div class="countdown-label">Minutes</div>
+                            </div>
+                            <div class="countdown-box">
+                                <div id="countdown-seconds" class="countdown-value fs-2 fw-bold">00</div>
+                                <div class="countdown-label">Seconds</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="cta-buttons">
+                        <a href="/Explore/" class="btn btn-outline-dark btn-lg px-4 py-3">
+                            Browse All Collections
+                        </a>
+                    </div>
+                    <p class="text-muted small mt-3">
+                        <i class="fas fa-info-circle me-1"></i>
+                        Sale ends soon. Discount applies to select items. Cannot be combined with other offers.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<script>
+    (function () {
+        const container = document.getElementById('saleCountdownContainer');
+        if (!container) return;
+
+        const endDateStr = container.getAttribute('data-sale-end');
+        const endTime = new Date(endDateStr).getTime();
+
+        const daysEl = document.getElementById('countdown-days');
+        const hoursEl = document.getElementById('countdown-hours');
+        const minutesEl = document.getElementById('countdown-minutes');
+        const secondsEl = document.getElementById('countdown-seconds');
+
+        function pad(n) {
+            return String(Math.max(0, n)).padStart(2, '0');
+        }
+
+        function updateCountdown() {
+            const now = Date.now();
+            const diff = endTime - now;
+
+            if (isNaN(endTime) || diff <= 0) {
+                daysEl.textContent = '00';
+                hoursEl.textContent = '00';
+                minutesEl.textContent = '00';
+                secondsEl.textContent = '00';
+                return;
+            }
+
+            const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+            const minutes = Math.floor((diff / (1000 * 60)) % 60);
+            const seconds = Math.floor((diff / 1000) % 60);
+
+            daysEl.textContent = pad(days);
+            hoursEl.textContent = pad(hours);
+            minutesEl.textContent = pad(minutes);
+            secondsEl.textContent = pad(seconds);
+        }
+
+        updateCountdown();
+        setInterval(updateCountdown, 1000);
+    })();
+</script>

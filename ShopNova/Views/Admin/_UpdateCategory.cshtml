@@ -1,0 +1,63 @@
+<div class="management-section" id="editCategorySection" style="display: none;">
+    <div class="section-header">
+        <h2 class="section-title">
+            <i class="fas fa-edit"></i>
+            Edit Category
+        </h2>
+        <button type="button" class="close-section" onclick="hideSection('editCategorySection')">
+            <i class="fas fa-times"></i>
+        </button>
+    </div>
+
+    <form id="editCategoryForm" class="row g-3" method="post" enctype="multipart/form-data">
+        @Html.AntiForgeryToken()
+        <input type="hidden" id="editCatId" name="CategoryId">
+
+        <div class="col-md-6 col-12">
+            <label class="form-label">Name</label>
+            <input type="text" class="form-control" id="editCatName" name="Name" required>
+        </div>
+
+        <div class="col-md-6 col-12">
+            <label class="form-label">Is Active?</label>
+            <select class="form-select" id="editCatIsActive" name="IsActive" required>
+                <option value="true">Active</option>
+                <option value="false">Inactive</option>
+            </select>
+        </div>
+
+        <div class="col-md-6 col-12">
+            <label class="form-label">Is New?</label>
+            <select class="form-select" id="editCatIsNew" name="IsNew">
+                <option value="true">Yes</option>
+                <option value="false">No</option>
+            </select>
+        </div>
+
+        <div class="col-md-6 col-12">
+            <label class="form-label">Is Sale?</label>
+            <select class="form-select" id="editCatIsSale" name="IsSale">
+                <option value="true">Yes</option>
+                <option value="false">No</option>
+            </select>
+        </div>
+
+        <div class="col-12">
+            <label class="form-label">Description</label>
+            <textarea class="form-control" id="editCatDescription" name="Description" rows="3" required></textarea>
+        </div>
+
+        <div class="col-12">
+            <label class="form-label">Category Image</label>
+            <div class="mb-2" id="currentCategoryImagePreview"></div>
+            <input type="file" class="form-control" name="ImageFile" accept="image/*">
+            <div class="form-text">Leave empty to keep current image</div>
+        </div>
+
+        <div class="col-12">
+            <button type="submit" class="btn btn-primary w-100 py-2">
+                <i class="fas fa-save me-2"></i>Update Category
+            </button>
+        </div>
+    </form>
+</div>

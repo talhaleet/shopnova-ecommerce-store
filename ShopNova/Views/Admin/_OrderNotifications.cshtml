@@ -1,0 +1,371 @@
+@using Trendora.Models
+@{
+    var initialOrders = (ViewBag.Orders as List<Order> ?? new List<Order>())
+        .OrderByDescending(o => o.OrderDate)
+        .Take(15)
+        .Select(o => new
+        {
+            orderId = o.OrderId,
+            orderNumber = o.OrderNumber,
+            customerName = !string.IsNullOrWhiteSpace(o.Customer?.FullName)
+                ? o.Customer.FullName
+                : (o.Customer?.Email ?? "Customer"),
+            totalAmount = o.Total,
+            itemCount = o.OrderItems?.Sum(i => i.Quantity) ?? 0,
+            status = o.Status ?? "Pending",
+            timestamp = o.OrderDate.ToString("o")
+        })
+        .ToList();
+}
+
+<div class="order-notifications-container position-relative">
+    <div class="dropdown">
+        <button class="btn btn-link nav-link position-relative px-2" type="button" id="notificationDropdown"
+                data-bs-toggle="dropdown" aria-expanded="false" aria-label="Order Notifications">
+            <i class="fas fa-bell fs-5"></i>
+            <span class="notification-badge d-none" id="notificationBadge">
+                <span id="notificationCount">0</span>
+            </span>
+        </button>
+
+        <div class="dropdown-menu dropdown-menu-end notification-dropdown shadow-lg border-0 p-0"
+             aria-labelledby="notificationDropdown">
+            <div class="notification-header">
+                <h6 class="mb-0 fw-bold">
+                    <i class="fas fa-shopping-bag text-primary me-2"></i>Order Notifications
+                </h6>
+                <button type="button" class="btn btn-sm btn-link text-decoration-none p-0" onclick="markAllOrderNotificationsRead()">
+                    Mark all read
+                </button>
+            </div>
+
+            <div class="notification-list" id="notificationList">
+                <div class="empty-notifications text-center py-4">
+                    <i class="fas fa-bell-slash fa-2x text-muted mb-2"></i>
+                    <p class="text-muted small mb-0">No orders yet</p>
+                </div>
+            </div>
+
+            <div class="notification-footer">
+                <button type="button" class="btn btn-sm btn-outline-primary w-100" onclick="openAllOrdersFromBell()">
+                    View All Orders
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .order-notifications-container .notification-badge {
+        position: absolute;
+        top: 0;
+        right: 0;
+        background-color: #dc3545;
+        color: #fff;
+        border-radius: 50%;
+        min-width: 19px;
+        height: 19px;
+        padding: 0 5px;
+        font-size: 11px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+    }
+
+    .notification-dropdown {
+        width: 340px;
+        max-width: calc(100vw - 2rem);
+        border-radius: 12px;
+        overflow: hidden;
+        z-index: 1060;
+    }
+
+    .notification-header {
+        padding: 12px 16px;
+        border-bottom: 1px solid #eef0f2;
+        background: #f8f9fa;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .notification-list {
+        max-height: 360px;
+        overflow-y: auto;
+    }
+
+    .notification-item {
+        padding: 12px 16px;
+        border-bottom: 1px solid #f1f3f5;
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+    }
+
+    .notification-item:hover {
+        background-color: #f8f9fa;
+    }
+
+    .notification-item.unread {
+        background-color: #f0f7ff;
+        border-left: 3px solid #4361ee;
+    }
+
+    .notification-item .notification-title {
+        font-weight: 600;
+        font-size: 13.5px;
+        color: #1f2937;
+    }
+
+    .notification-item .notification-message {
+        font-size: 12.5px;
+        color: #6b7280;
+        margin-top: 2px;
+    }
+
+    .notification-item .notification-time {
+        font-size: 11.5px;
+        color: #9ca3af;
+        margin-top: 4px;
+    }
+
+    .notification-footer {
+        padding: 10px 16px;
+        border-top: 1px solid #eef0f2;
+        background: #fff;
+    }
+
+    @@keyframes bellRing {
+        0%, 100% { transform: rotate(0deg); }
+        15% { transform: rotate(16deg); }
+        30% { transform: rotate(-14deg); }
+        45% { transform: rotate(12deg); }
+        60% { transform: rotate(-10deg); }
+        75% { transform: rotate(6deg); }
+    }
+
+    .bell-ringing {
+        animation: bellRing 0.8s ease-in-out 2;
+        color: #4361ee !important;
+    }
+</style>
+
+<script>
+    (function () {
+        const STORAGE_KEY = 'adminSeenOrderIds';
+        const initialOrders = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(initialOrders));
+        let orderNotifications = Array.isArray(initialOrders) ? initialOrders : [];
+
+        function getSeenIds() {
+            try {
+                return new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'));
+            } catch {
+                return new Set();
+            }
+        }
+
+        function saveSeenIds(set) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(set)));
+        }
+
+        function formatTimeAgo(isoString) {
+            const date = new Date(isoString);
+            if (isNaN(date.getTime())) return 'Just now';
+            const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+            if (seconds < 60) return 'Just now';
+            if (seconds < 3600) return Math.floor(seconds / 60) + 'm ago';
+            if (seconds < 86400) return Math.floor(seconds / 3600) + 'h ago';
+            return Math.floor(seconds / 86400) + 'd ago';
+        }
+
+        function escapeText(str) {
+            const div = document.createElement('div');
+            div.textContent = str ?? '';
+            return div.innerHTML;
+        }
+
+        function updateBadge() {
+            const seen = getSeenIds();
+            const unreadCount = orderNotifications.filter(o => !seen.has(o.orderId)).length;
+            const badge = document.getElementById('notificationBadge');
+            const countEl = document.getElementById('notificationCount');
+            if (!badge || !countEl) return;
+
+            countEl.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+            if (unreadCount > 0) {
+                badge.classList.remove('d-none');
+            } else {
+                badge.classList.add('d-none');
+            }
+        }
+
+        function renderNotifications() {
+            const list = document.getElementById('notificationList');
+            if (!list) return;
+
+            if (orderNotifications.length === 0) {
+                list.innerHTML = `
+                    <div class="empty-notifications text-center py-4">
+                        <i class="fas fa-bell-slash fa-2x text-muted mb-2"></i>
+                        <p class="text-muted small mb-0">No orders yet</p>
+                    </div>
+                `;
+                updateBadge();
+                return;
+            }
+
+            const seen = getSeenIds();
+            list.innerHTML = orderNotifications.map(o => {
+                const isUnread = !seen.has(o.orderId);
+                const amount = Number(o.totalAmount || 0).toLocaleString();
+                const itemsText = o.itemCount > 0 ? ` • ${o.itemCount} ${o.itemCount === 1 ? 'item' : 'items'}` : '';
+                return `
+                    <div class="notification-item ${isUnread ? 'unread' : ''}" onclick="viewOrderFromBell(${o.orderId})">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div class="notification-title">
+                                <i class="fas fa-shopping-cart text-primary me-1"></i>
+                                Order #${escapeText(o.orderNumber)}
+                            </div>
+                            <span class="badge bg-light text-dark border small">${escapeText(o.status || 'Pending')}</span>
+                        </div>
+                        <div class="notification-message">
+                            ${escapeText(o.customerName)} — <strong>Rs ${amount}</strong>${itemsText}
+                        </div>
+                        <div class="notification-time">
+                            <i class="far fa-clock me-1"></i>${formatTimeAgo(o.timestamp)}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            updateBadge();
+        }
+
+        window.markAllOrderNotificationsRead = function () {
+            const seen = getSeenIds();
+            orderNotifications.forEach(o => seen.add(o.orderId));
+            saveSeenIds(seen);
+            renderNotifications();
+        };
+
+        window.openAllOrdersFromBell = function () {
+            window.markAllOrderNotificationsRead();
+            if (typeof showSection === 'function') {
+                showSection('ordersSection');
+            }
+        };
+
+        window.viewOrderFromBell = function (orderId) {
+            const seen = getSeenIds();
+            seen.add(orderId);
+            saveSeenIds(seen);
+            renderNotifications();
+
+            if (typeof showSection === 'function') {
+                showSection('ordersSection');
+            }
+
+            setTimeout(() => {
+                const row = document.querySelector(`tr[data-order-id="${orderId}"]`);
+                if (row) {
+                    row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    row.classList.add('table-primary');
+                    setTimeout(() => row.classList.remove('table-primary'), 3000);
+                }
+            }, 250);
+        };
+
+        let audioCtx = null;
+        function unlockAudio() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                if (!audioCtx) audioCtx = new AudioCtx();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+            } catch { }
+        }
+        document.addEventListener('click', unlockAudio, { once: true });
+        document.addEventListener('keydown', unlockAudio, { once: true });
+
+        function playOrderBellSound() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                if (!audioCtx) audioCtx = new AudioCtx();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+
+                const now = audioCtx.currentTime;
+                const notes = [
+                    { freq: 880, start: 0, dur: 0.22 },
+                    { freq: 1174.66, start: 0.14, dur: 0.35 }
+                ];
+
+                notes.forEach(n => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(n.freq, now + n.start);
+                    gain.gain.setValueAtTime(0.001, now + n.start);
+                    gain.gain.exponentialRampToValueAtTime(0.28, now + n.start + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.dur);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now + n.start);
+                    osc.stop(now + n.start + n.dur + 0.02);
+                });
+            } catch (e) {
+                console.warn('Could not play bell sound:', e);
+            }
+
+            const bellIcon = document.querySelector('#notificationDropdown i.fa-bell');
+            if (bellIcon) {
+                bellIcon.classList.remove('bell-ringing');
+                void bellIcon.offsetWidth;
+                bellIcon.classList.add('bell-ringing');
+                setTimeout(() => bellIcon.classList.remove('bell-ringing'), 1800);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            renderNotifications();
+
+            // Connect to SignalR for real-time new order notifications
+            if (typeof signalR !== 'undefined') {
+                const connection = new signalR.HubConnectionBuilder()
+                    .withUrl('/notificationHub')
+                    .withAutomaticReconnect()
+                    .build();
+
+                connection.on('ReceiveOrderNotification', function (orderData) {
+                    const normalized = {
+                        orderId: orderData.orderId,
+                        orderNumber: orderData.orderNumber,
+                        customerName: orderData.customerName || 'Customer',
+                        totalAmount: orderData.totalAmount || 0,
+                        itemCount: orderData.itemCount || 0,
+                        status: orderData.status || 'Pending',
+                        timestamp: orderData.timestamp || new Date().toISOString()
+                    };
+
+                    // Prepend without duplicating
+                    orderNotifications = [
+                        normalized,
+                        ...orderNotifications.filter(o => o.orderId !== normalized.orderId)
+                    ].slice(0, 20);
+
+                    renderNotifications();
+                    playOrderBellSound();
+
+                    if (typeof showToast === 'function') {
+                        showToast(`New Order #${normalized.orderNumber} from ${normalized.customerName} (${Number(normalized.totalAmount).toLocaleString()})`, 'success');
+                    }
+                });
+
+                connection.start().catch(function (err) {
+                    console.error('SignalR Connection Error:', err.toString());
+                });
+            }
+        });
+    })();
+</script>

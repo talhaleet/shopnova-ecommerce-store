@@ -1,0 +1,516 @@
+@{
+    var s = ViewBag.SiteSettings as Trendora.Models.SiteSettings ?? new Trendora.Models.SiteSettings();
+}
+
+<div class="management-section" id="customizeSection">
+    <div class="section-header">
+        <h2 class="section-title">
+            <i class="fas fa-sliders-h"></i>
+            Customize Site
+        </h2>
+        <button class="close-section" onclick="hideSection('customizeSection')">
+            <i class="fas fa-times"></i>
+        </button>
+    </div>
+
+    <form id="customizeSiteForm" method="post" enctype="multipart/form-data" action="/Admin/UpdateSiteSettings">
+        @Html.AntiForgeryToken()
+
+        <!-- 1. Brand, Store Pricing & Contact -->
+        <div class="card mb-4 border-0 shadow-sm">
+            <div class="card-header bg-light fw-bold">
+                <i class="fas fa-store me-2 text-primary"></i>Store Brand, Pricing &amp; Contact
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Store / Brand Name</label>
+                        <input type="text" class="form-control" name="BrandName" value="@s.BrandName" required placeholder="e.g., Ecommerce Store" />
+                        <div class="form-text">Updates across all pages, navbar, footer, and emails.</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Hero Heading</label>
+                        <input type="text" class="form-control" name="HeroTitle" value="@s.HeroTitle" placeholder="e.g., Welcome to Our Store" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Store Tagline / Hero Subtitle</label>
+                        <input type="text" class="form-control" name="BrandTagline" value="@s.BrandTagline" placeholder="e.g., Quality products at everyday prices" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">Hero Button Text</label>
+                        <input type="text" class="form-control" name="HeroButtonText" value="@s.HeroButtonText" placeholder="e.g., Shop Now" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">Currency Symbol</label>
+                        <input type="text" class="form-control" name="CurrencySymbol" value="@s.CurrencySymbol" required placeholder="e.g., Rs, $, €" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">Estimated Delivery</label>
+                        <input type="text" class="form-control" name="DeliveryDaysText" value="@s.DeliveryDaysText" placeholder="e.g., 3–5 business days" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">WhatsApp Number</label>
+                        <input type="text" class="form-control" name="WhatsAppNumber" value="@s.WhatsAppNumber" placeholder="e.g., 923001234567" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Shipping Cost</label>
+                        <input type="number" step="0.01" min="0" class="form-control" name="ShippingCost" value="@s.ShippingCost.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" required placeholder="0.00" />
+                        <div class="form-text">Flat shipping charge per order (set 0 for Free Shipping).</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Tax Percentage (%)</label>
+                        <input type="number" step="0.01" min="0" max="100" class="form-control" name="TaxPercentage" value="@s.TaxPercentage.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" required placeholder="0" />
+                        <div class="form-text">Tax rate applied at Cart &amp; Checkout (e.g., 8 for 8%, or 0 for no tax).</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Facebook Link</label>
+                        <input type="text" class="form-control" name="FacebookUrl" value="@s.FacebookUrl" placeholder="https://facebook.com/yourstore" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Instagram Link</label>
+                        <input type="text" class="form-control" name="InstagramUrl" value="@s.InstagramUrl" placeholder="https://instagram.com/yourstore" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Twitter / X Link</label>
+                        <input type="text" class="form-control" name="TwitterUrl" value="@s.TwitterUrl" placeholder="https://x.com/yourstore" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Email / SMTP Settings -->
+        <div class="card mb-4 border-0 shadow-sm">
+            <div class="card-header bg-light fw-bold">
+                <i class="fas fa-envelope me-2 text-primary"></i>Email &amp; SMTP Settings
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Sender Email (Gmail Username)</label>
+                        <input type="email" class="form-control" name="SmtpEmail" value="@s.SmtpEmail" required placeholder="yourbrand@gmail.com" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">App Password</label>
+                        <div class="input-group">
+                            <input type="password" class="form-control" id="customizeSmtpPassword" name="SmtpPassword" value="@s.SmtpPassword" placeholder="16-character Gmail App Password" />
+                            <button type="button" class="btn btn-outline-secondary" id="toggleCustomizeSmtpPwd" aria-label="Show or hide app password">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </div>
+                        <div class="form-text">Used for Welcome, Forgot Password OTP, and Contact emails.</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">SMTP Host</label>
+                        <input type="text" class="form-control" name="SmtpHost" value="@s.SmtpHost" placeholder="smtp.gmail.com" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">SMTP Port</label>
+                        <input type="number" class="form-control" name="SmtpPort" value="@s.SmtpPort" placeholder="587" />
+                    </div>
+                    <div class="col-md-3 d-flex align-items-end">
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" name="SmtpEnableSsl" value="true" id="smtpEnableSslCheck" @(s.SmtpEnableSsl ? "checked" : "") />
+                            <label class="form-check-label fw-semibold" for="smtpEnableSslCheck">Enable SSL</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Background Photo & Black Announcement Banner -->
+        <div class="card mb-4 border-0 shadow-sm">
+            <div class="card-header bg-light fw-bold">
+                <i class="fas fa-image me-2 text-primary"></i>Hero &amp; Auth Background + Announcement Banner
+            </div>
+            <div class="card-body">
+                <div class="row g-3 align-items-center">
+                    <div class="col-md-8">
+                        <label class="form-label fw-semibold">Background Image URL</label>
+                        <input type="url" class="form-control" id="customizeBgUrl" name="BackgroundImageUrl" value="@s.BackgroundImageUrl" required placeholder="https://..." />
+                        <div class="form-text">Updates the Home Hero background AND all Login / Signup / Forgot Password pages together.</div>
+                    </div>
+                    <div class="col-md-4 text-center">
+                        <img id="customizeBgPreview" src="@s.BackgroundImageUrl" alt="Background Preview"
+                             class="img-fluid rounded shadow-sm" style="max-height: 90px; object-fit: cover; width: 100%;" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Black Banner Announcement Text</label>
+                        <input type="text" class="form-control" name="AnnouncementText" value="@s.AnnouncementText" placeholder="🔥 BIG SALE COMING SOON! ..." />
+                        <div class="form-text">Displayed in the black announcement bar below the Home Hero banner.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Sale Video, Text & Countdown Timeline -->
+        <div class="card mb-4 border-0 shadow-sm">
+            <div class="card-header bg-light fw-bold">
+                <i class="fas fa-fire me-2 text-danger"></i>Sale Promotion Section (Video, Text &amp; Countdown)
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Sale Video URL / Path</label>
+                        <input type="text" class="form-control" id="customizeSaleVideoUrl" name="SaleVideoUrl" value="@s.SaleVideoUrl" placeholder="/LocalAssets/vid.mp4 or https://..." />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Or Upload New Sale Video (.mp4 / .webm)</label>
+                        <input type="file" class="form-control" name="saleVideoFile" accept="video/mp4,video/webm,video/ogg" />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Sale Badge Text</label>
+                        <input type="text" class="form-control" name="SaleBadgeText" value="@s.SaleBadgeText" placeholder="LIMITED TIME OFFER" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Title Highlight (Blue)</label>
+                        <input type="text" class="form-control" name="SaleTitleHighlight" value="@s.SaleTitleHighlight" placeholder="Season's" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Title Main</label>
+                        <input type="text" class="form-control" name="SaleTitleMain" value="@s.SaleTitleMain" placeholder="Biggest Sale" />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Discount Value</label>
+                        <input type="text" class="form-control" name="SaleDiscountText" value="@s.SaleDiscountText" placeholder="40%" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Discount Suffix</label>
+                        <input type="text" class="form-control" name="SaleDiscountSuffix" value="@s.SaleDiscountSuffix" placeholder="OFF" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Sale Countdown End Date &amp; Time</label>
+                        <input type="datetime-local" class="form-control" name="SaleEndDate" value="@s.SaleEndDate.ToString("yyyy-MM-ddTHH:mm")" required />
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Sale Description</label>
+                        <textarea class="form-control" name="SaleDescription" rows="2">@s.SaleDescription</textarea>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Feature Bullet 1</label>
+                        <input type="text" class="form-control" name="SaleFeature1" value="@s.SaleFeature1" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Feature Bullet 2</label>
+                        <input type="text" class="form-control" name="SaleFeature2" value="@s.SaleFeature2" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Feature Bullet 3</label>
+                        <input type="text" class="form-control" name="SaleFeature3" value="@s.SaleFeature3" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Feature Bullet 4</label>
+                        <input type="text" class="form-control" name="SaleFeature4" value="@s.SaleFeature4" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. Contact Information (Contact Us Page) -->
+        <div class="card mb-4 border-0 shadow-sm">
+            <div class="card-header bg-light fw-bold">
+                <i class="fas fa-address-card me-2 text-primary"></i>Contact Page Information
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Store Location / Address</label>
+                        <textarea class="form-control" name="StoreAddress" rows="3" placeholder="Enter your store address">@s.StoreAddress</textarea>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Business Hours</label>
+                        <textarea class="form-control" name="BusinessHours" rows="3" placeholder="Enter business hours">@s.BusinessHours</textarea>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Contact Phone Number</label>
+                        <input type="text" class="form-control" name="ContactPhone" value="@s.ContactPhone" placeholder="Enter support phone number" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Phone Support Hours</label>
+                        <input type="text" class="form-control" name="ContactPhoneHours" value="@s.ContactPhoneHours" placeholder="e.g., Mon-Sat: 9am - 8pm" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Support Email (receives Contact Us queries)</label>
+                        <input type="email" class="form-control" name="SupportEmail" value="@s.SupportEmail" placeholder="support@yourstore.com (defaults to Sender Email)" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">General Info Email (optional)</label>
+                        <input type="email" class="form-control" name="InfoEmail" value="@s.InfoEmail" placeholder="info@yourstore.com" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 6. Footer Static Pages Content -->
+        <div class="card mb-4 border-0 shadow-sm">
+            <div class="card-header bg-light fw-bold">
+                <i class="fas fa-file-alt me-2 text-primary"></i>Footer Static Pages (FAQ, Shipping &amp; Returns, Store Guide, Policies)
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">FAQ Page Content</label>
+                        <textarea class="form-control" name="FaqContent" rows="4" placeholder="Enter FAQ questions and answers...">@s.FaqContent</textarea>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Shipping &amp; Returns Content</label>
+                        <textarea class="form-control" name="ShippingReturnsContent" rows="4" placeholder="Enter shipping and return policy...">@s.ShippingReturnsContent</textarea>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Store Guide Content</label>
+                        <textarea class="form-control" name="StoreGuideContent" rows="4" placeholder="Enter shopping guide steps...">@s.StoreGuideContent</textarea>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Privacy Policy Content</label>
+                        <textarea class="form-control" name="PrivacyPolicyContent" rows="4" placeholder="Enter privacy policy...">@s.PrivacyPolicyContent</textarea>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Terms of Service Content</label>
+                        <textarea class="form-control" name="TermsOfServiceContent" rows="4" placeholder="Enter terms of service...">@s.TermsOfServiceContent</textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-grid gap-2 d-md-flex justify-content-md-end mb-4">
+            <button type="submit" class="btn btn-primary btn-lg px-4" id="saveCustomizeBtn">
+                <i class="fas fa-save me-2"></i>Save All Customizations
+            </button>
+        </div>
+    </form>
+
+    <!-- 5. Admin Account Credentials (Email & Password) -->
+    <hr class="my-4" />
+    <form id="adminCredentialsForm" method="post" action="/Admin/UpdateAdminCredentials">
+        @Html.AntiForgeryToken()
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-light fw-bold">
+                <i class="fas fa-user-shield me-2 text-primary"></i>Admin Account Credentials (Login Email &amp; Password)
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Admin Login Email</label>
+                        <input type="email" class="form-control" id="adminNewEmail" name="newEmail" value="@(ViewBag.AdminEmail ?? User.Identity?.Name ?? "")" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Current Password <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <input type="password" class="form-control" id="adminCurrentPassword" name="currentPassword" placeholder="Enter current password to confirm" required />
+                            <button type="button" class="btn btn-outline-secondary toggle-admin-pwd" data-target="adminCurrentPassword">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">New Password <span class="text-muted fw-normal">(optional)</span></label>
+                        <div class="input-group">
+                            <input type="password" class="form-control" id="adminNewPassword" name="newPassword" placeholder="Leave blank to keep current password" />
+                            <button type="button" class="btn btn-outline-secondary toggle-admin-pwd" data-target="adminNewPassword">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </div>
+                        <div class="form-text">Min 6 chars with uppercase, lowercase, and a number.</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Confirm New Password</label>
+                        <div class="input-group">
+                            <input type="password" class="form-control" id="adminConfirmPassword" name="confirmPassword" placeholder="Confirm new password" />
+                            <button type="button" class="btn btn-outline-secondary toggle-admin-pwd" data-target="adminConfirmPassword">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-3">
+                    <button type="submit" class="btn btn-dark px-4" id="saveAdminCredentialsBtn">
+                        <i class="fas fa-key me-2"></i>Update Admin Credentials
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const togglePwdBtn = document.getElementById('toggleCustomizeSmtpPwd');
+        const pwdInput = document.getElementById('customizeSmtpPassword');
+        if (togglePwdBtn && pwdInput) {
+            togglePwdBtn.addEventListener('click', function () {
+                const icon = this.querySelector('i');
+                if (pwdInput.type === 'password') {
+                    pwdInput.type = 'text';
+                    icon.classList.remove('fa-eye');
+                    icon.classList.add('fa-eye-slash');
+                } else {
+                    pwdInput.type = 'password';
+                    icon.classList.remove('fa-eye-slash');
+                    icon.classList.add('fa-eye');
+                }
+            });
+        }
+
+        const bgInput = document.getElementById('customizeBgUrl');
+        const bgPreview = document.getElementById('customizeBgPreview');
+        if (bgInput && bgPreview) {
+            bgInput.addEventListener('input', function () {
+                if (this.value.trim()) {
+                    bgPreview.src = this.value.trim();
+                }
+            });
+        }
+
+        const customizeForm = document.getElementById('customizeSiteForm');
+        if (customizeForm) {
+            customizeForm.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                if (this.dataset.submitting === 'true') return;
+
+                const saveBtn = document.getElementById('saveCustomizeBtn');
+                this.dataset.submitting = 'true';
+                if (typeof setButtonLoading === 'function') {
+                    setButtonLoading(saveBtn, true, 'Saving Customizations...');
+                } else if (saveBtn) {
+                    saveBtn.disabled = true;
+                }
+                if (typeof showLoading === 'function') showLoading();
+
+                try {
+                    const formData = new FormData(customizeForm);
+                    if (!document.getElementById('smtpEnableSslCheck').checked) {
+                        formData.set('SmtpEnableSsl', 'false');
+                    }
+
+                    const response = await fetch('/Admin/UpdateSiteSettings', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    const data = await response.json();
+                    if (data.success) {
+                        if (data.brandName) {
+                            const brandTitle = document.getElementById('adminBrandTitle');
+                            if (brandTitle) brandTitle.textContent = data.brandName + ' Admin';
+                            document.title = 'Admin Dashboard | ' + data.brandName;
+                        }
+                        if (data.saleVideoUrl) {
+                            const vidInput = document.getElementById('customizeSaleVideoUrl');
+                            if (vidInput) vidInput.value = data.saleVideoUrl;
+                        }
+                        if (typeof showFormFeedback === 'function') {
+                            showFormFeedback(customizeForm, data.message || 'Site customizations saved successfully!', 'success');
+                        }
+                        if (typeof showToast === 'function') {
+                            showToast(data.message || 'Site customizations saved successfully!', 'success');
+                        }
+                    } else {
+                        if (typeof showFormFeedback === 'function') {
+                            showFormFeedback(customizeForm, data.message || 'Failed to save customizations.', 'error');
+                        }
+                        if (typeof showToast === 'function') {
+                            showToast(data.message || 'Failed to save customizations.', 'error');
+                        }
+                    }
+                } catch (err) {
+                    if (typeof showFormFeedback === 'function') {
+                        showFormFeedback(customizeForm, 'An error occurred while saving settings.', 'error');
+                    }
+                    if (typeof showToast === 'function') {
+                        showToast('An error occurred while saving settings.', 'error');
+                    }
+                } finally {
+                    this.dataset.submitting = 'false';
+                    if (typeof setButtonLoading === 'function') {
+                        setButtonLoading(saveBtn, false);
+                    } else if (saveBtn) {
+                        saveBtn.disabled = false;
+                    }
+                    if (typeof hideLoading === 'function') hideLoading();
+                }
+            });
+        }
+
+        // Toggle eye icons for Admin credentials fields
+        document.querySelectorAll('.toggle-admin-pwd').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const input = document.getElementById(this.getAttribute('data-target'));
+                const icon = this.querySelector('i');
+                if (!input || !icon) return;
+                if (input.type === 'password') {
+                    input.type = 'text';
+                    icon.classList.remove('fa-eye');
+                    icon.classList.add('fa-eye-slash');
+                } else {
+                    input.type = 'password';
+                    icon.classList.remove('fa-eye-slash');
+                    icon.classList.add('fa-eye');
+                }
+            });
+        });
+
+        // Submit Admin credentials update
+        const credForm = document.getElementById('adminCredentialsForm');
+        if (credForm) {
+            credForm.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                if (this.dataset.submitting === 'true') return;
+
+                const saveBtn = document.getElementById('saveAdminCredentialsBtn');
+                this.dataset.submitting = 'true';
+                if (typeof setButtonLoading === 'function') {
+                    setButtonLoading(saveBtn, true, 'Updating Credentials...');
+                } else if (saveBtn) {
+                    saveBtn.disabled = true;
+                }
+
+                try {
+                    const formData = new FormData(credForm);
+                    const response = await fetch('/Admin/UpdateAdminCredentials', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    const data = await response.json();
+
+                    if (response.ok && data.success) {
+                        document.getElementById('adminCurrentPassword').value = '';
+                        document.getElementById('adminNewPassword').value = '';
+                        document.getElementById('adminConfirmPassword').value = '';
+                        if (typeof showFormFeedback === 'function') {
+                            showFormFeedback(credForm, data.message || 'Admin credentials updated successfully!', 'success');
+                        }
+                        if (typeof showToast === 'function') {
+                            showToast(data.message || 'Admin credentials updated successfully!', 'success');
+                        }
+                    } else {
+                        const errMsg = data.message || 'Failed to update admin credentials.';
+                        if (typeof showFormFeedback === 'function') {
+                            showFormFeedback(credForm, errMsg, 'error');
+                        }
+                        if (typeof showToast === 'function') {
+                            showToast(errMsg, 'error');
+                        }
+                    }
+                } catch (err) {
+                    const errMsg = 'An error occurred while updating credentials.';
+                    if (typeof showFormFeedback === 'function') {
+                        showFormFeedback(credForm, errMsg, 'error');
+                    }
+                    if (typeof showToast === 'function') {
+                        showToast(errMsg, 'error');
+                    }
+                } finally {
+                    this.dataset.submitting = 'false';
+                    if (typeof setButtonLoading === 'function') {
+                        setButtonLoading(saveBtn, false);
+                    } else if (saveBtn) {
+                        saveBtn.disabled = false;
+                    }
+                }
+            });
+        }
+    });
+</script>

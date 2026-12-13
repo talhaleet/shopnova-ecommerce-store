@@ -1,0 +1,55 @@
+# Visual Studio & IDE
+.vs/
+.vscode/
+.idea/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.swp
+
+# Build & Publish Outputs
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+publish/
+artifacts/
+out/
+*.dll
+*.exe
+*.pdb
+
+# NuGet & Packages
+*.nupkg
+*.snupkg
+packages/
+project.lock.json
+project.fragment.lock.json
+
+# Logs & Test Results
+*.log
+**/wwwroot/Logs/
+TestResults/
+coverage*.json
+coverage*.xml
+
+# Sensitive Local Config, Secrets & Databases
+.env
+.env.*
+secrets.json
+appsettings.Local.json
+appsettings.Development.json
+appsettings.Production.json
+**/App_Data/site-settings.json
+*.pubxml.user
+*.db
+*.sqlite
+*.sqlite3
+*.mdf
+*.ldf
+
+# OS Files
+.DS_Store
+Thumbs.db
+desktop.ini

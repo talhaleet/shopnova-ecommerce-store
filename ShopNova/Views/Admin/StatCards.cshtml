@@ -1,0 +1,83 @@
+@model IEnumerable<Trendora.Models.Product>
+@{
+    Layout = null;
+    var totalProducts = Model?.Count() ?? 0;
+    var totalCustomers = (int)(ViewBag.TotalCustomers ?? 0);
+    var totalOrders = (int)(ViewBag.TotalOrders ?? 0);
+    var totalRevenue = Convert.ToDecimal(ViewBag.TotalRevenue ?? 0m);
+
+    double productsGrowth = ViewBag.ProductsGrowth is double pg ? pg : 0;
+    double ordersGrowth = ViewBag.OrdersGrowth is double og ? og : 0;
+    double customersGrowth = ViewBag.CustomersGrowth is double cg ? cg : 0;
+    double revenueGrowth = ViewBag.RevenueGrowth is double rg ? rg : 0;
+
+    string TrendClass(double val) => val > 0 ? "text-success" : (val < 0 ? "text-danger" : "text-muted");
+    string TrendIcon(double val) => val > 0 ? "fa-chart-line" : (val < 0 ? "fa-arrow-down" : "fa-minus");
+    string TrendText(double val) => val > 0 ? $"+{val:0.#}% this month" : (val < 0 ? $"{val:0.#}% this month" : "0% this month");
+}
+
+<div class="stats-grid">
+    <div class="stat-card primary fade-in">
+        <div class="stat-content">
+            <div class="stat-numbers">
+                <h3>@totalProducts</h3>
+                <p>Total Products</p>
+            </div>
+            <div class="stat-icon">
+                <i class="fas fa-box"></i>
+            </div>
+        </div>
+        <div class="stat-trend">
+            <i class="fas @TrendIcon(productsGrowth) @TrendClass(productsGrowth)"></i>
+            <span class="@TrendClass(productsGrowth)">@TrendText(productsGrowth)</span>
+        </div>
+    </div>
+
+    <div class="stat-card success fade-in">
+        <div class="stat-content">
+            <div class="stat-numbers">
+                <h3>@totalOrders</h3>
+                <p>Total Orders</p>
+            </div>
+            <div class="stat-icon">
+                <i class="fas fa-shopping-cart"></i>
+            </div>
+        </div>
+        <div class="stat-trend">
+            <i class="fas @TrendIcon(ordersGrowth) @TrendClass(ordersGrowth)"></i>
+            <span class="@TrendClass(ordersGrowth)">@TrendText(ordersGrowth)</span>
+        </div>
+    </div>
+
+    <div class="stat-card info fade-in">
+        <div class="stat-content">
+            <div class="stat-numbers">
+                <h3>@totalCustomers</h3>
+                <p>Active Customers</p>
+            </div>
+            <div class="stat-icon">
+                <i class="fas fa-users"></i>
+            </div>
+        </div>
+        <div class="stat-trend">
+            <i class="fas @TrendIcon(customersGrowth) @TrendClass(customersGrowth)"></i>
+            <span class="@TrendClass(customersGrowth)">@TrendText(customersGrowth)</span>
+        </div>
+    </div>
+
+    <div class="stat-card warning fade-in">
+        <div class="stat-content">
+            <div class="stat-numbers">
+                <h3>Rs @totalRevenue.ToString("N0")</h3>
+                <p>Total Revenue</p>
+            </div>
+            <div class="stat-icon">
+                <i class="fas fa-rupee-sign"></i>
+            </div>
+        </div>
+        <div class="stat-trend">
+            <i class="fas @TrendIcon(revenueGrowth) @TrendClass(revenueGrowth)"></i>
+            <span class="@TrendClass(revenueGrowth)">@TrendText(revenueGrowth)</span>
+        </div>
+    </div>
+</div>

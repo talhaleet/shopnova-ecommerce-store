@@ -1,0 +1,263 @@
+@inject Trendora.Models.Interfaces.IProductRepository ProductRepo
+@{
+    var allProducts = ProductRepo.GetAllProducts()?.ToList() ?? new List<Trendora.Models.Product>();
+
+    // Dynamic Max Price from highest product price in DB (rounded up cleanly)
+    var rawMax = allProducts.Any() ? allProducts.Max(p => p.Price) : 5000m;
+    var dynamicMaxPrice = Math.Max(1000, (int)(Math.Ceiling(rawMax / 500m) * 500m));
+    var currentMaxPrice = ViewBag.MaxPrice != null
+        ? Math.Min(Convert.ToInt32(ViewBag.MaxPrice), dynamicMaxPrice)
+        : dynamicMaxPrice;
+    var sliderStep = dynamicMaxPrice <= 5000 ? 100 : (dynamicMaxPrice <= 20000 ? 500 : 1000);
+
+    // Dynamic Sizes from products (ordered standard sizes first, then any custom sizes)
+    var standardOrder = new[] { "XS", "S", "M", "L", "XL", "XXL", "XXXL" };
+    var dynamicSizes = allProducts
+        .Where(p => !string.IsNullOrWhiteSpace(p.Size))
+        .SelectMany(p => p.Size!.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        .Where(s => !string.IsNullOrWhiteSpace(s))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .OrderBy(s =>
+        {
+            var idx = Array.FindIndex(standardOrder, o => o.Equals(s, StringComparison.OrdinalIgnoreCase));
+            return idx >= 0 ? idx : 100;
+        })
+        .ThenBy(s => s, StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
+    if (!dynamicSizes.Any())
+    {
+        dynamicSizes = new List<string> { "S", "M", "L", "XL", "XXL" };
+    }
+
+    // Dynamic Brands from products
+    var dynamicBrands = allProducts
+        .Where(p => !string.IsNullOrWhiteSpace(p.Brand))
+        .Select(p => p.Brand!.Trim())
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .OrderBy(b => b, StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
+    // Dynamic Colors from products
+    var dynamicColors = allProducts
+        .Where(p => !string.IsNullOrWhiteSpace(p.Color))
+        .SelectMany(p => p.Color!.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        .Where(c => !string.IsNullOrWhiteSpace(c))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
+    var selectedSizes = ViewBag.SelectedSizes as List<string> ?? new List<string>();
+    var selectedBrands = ViewBag.SelectedBrands as List<string> ?? new List<string>();
+    var selectedColors = ViewBag.SelectedColors as List<string> ?? new List<string>();
+}
+
+<div class="mb-4">
+    <h6 class="fw-bold mb-3">Categories</h6>
+    <div class="list-group">
+        <button type="button"
+                class="list-group-item list-group-item-action category-filter desktop-category-filter mobile-category-filter @(string.IsNullOrEmpty(ViewBag.SelectedCategory) ? "active-category" : "")"
+                data-category="">
+            All Products
+        </button>
+
+        @if (ViewBag.ActiveCategories != null)
+        {
+            var activeCategories = ViewBag.ActiveCategories as IEnumerable<Trendora.Models.Category>;
+            foreach (var category in activeCategories!)
+            {
+                <button type="button"
+                        class="list-group-item list-group-item-action category-filter desktop-category-filter mobile-category-filter @(ViewBag.SelectedCategory == category.Name ? "active-category" : "")"
+                        data-category="@category.Name">
+                    @category.Name
+                </button>
+            }
+        }
+    </div>
+</div>
+
+<!-- Price Range Filter -->
+<div class="mb-4">
+    <h6 class="fw-bold mb-3">Price Range</h6>
+    <input type="range"
+           class="form-range price-range"
+           min="0"
+           max="@dynamicMaxPrice"
+           step="@sliderStep"
+           id="priceSlider"
+           value="@currentMaxPrice">
+    <div class="price-values">
+        <span>Rs 0</span>
+        <span id="maxPriceDisplay">Rs @currentMaxPrice.ToString("N0")</span>
+    </div>
+
+    <!-- Mobile price slider (hidden on desktop) -->
+    <input type="range"
+           class="form-range price-range d-none d-lg-none"
+           min="0"
+           max="@dynamicMaxPrice"
+           step="@sliderStep"
+           id="mobilePriceSlider"
+           value="@currentMaxPrice">
+    <div class="price-values d-none d-lg-none">
+        <span>Rs 0</span>
+        <span id="mobileMaxPriceDisplay">Rs @currentMaxPrice.ToString("N0")</span>
+    </div>
+</div>
+
+<!-- Size Filter -->
+<div class="mb-4">
+    <h6 class="fw-bold mb-3">Size</h6>
+    <div class="d-flex flex-wrap">
+        @foreach (var size in dynamicSizes)
+        {
+            var safeSizeId = System.Text.RegularExpressions.Regex.Replace(size, "[^a-zA-Z0-9]", "");
+            var isChecked = selectedSizes.Any(s => s.Equals(size, StringComparison.OrdinalIgnoreCase));
+            <div class="form-check me-3 mb-2">
+                <input class="form-check-input size-filter desktop-size-filter"
+                       type="checkbox"
+                       id="size@(safeSizeId)"
+                       value="@size"
+                       @(isChecked ? "checked" : "")>
+                <input class="form-check-input size-filter mobile-size-filter d-none d-lg-none"
+                       type="checkbox"
+                       id="mobileSize@(safeSizeId)"
+                       value="@size"
+                       @(isChecked ? "checked" : "")>
+                <label class="form-check-label" for="size@(safeSizeId)">@size</label>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Brand Filter -->
+<div class="mb-4">
+    <h6 class="fw-bold mb-3">Brand</h6>
+    @if (dynamicBrands.Any())
+    {
+        @foreach (var brand in dynamicBrands)
+        {
+            var safeBrandId = System.Text.RegularExpressions.Regex.Replace(brand, "[^a-zA-Z0-9]", "");
+            var isChecked = selectedBrands.Any(b => b.Equals(brand, StringComparison.OrdinalIgnoreCase));
+            <div class="form-check mb-2">
+                <input class="form-check-input brand-filter desktop-brand-filter"
+                       type="checkbox"
+                       id="brand@(safeBrandId)"
+                       value="@brand"
+                       @(isChecked ? "checked" : "")>
+                <input class="form-check-input brand-filter mobile-brand-filter d-none d-lg-none"
+                       type="checkbox"
+                       id="mobileBrand@(safeBrandId)"
+                       value="@brand"
+                       @(isChecked ? "checked" : "")>
+                <label class="form-check-label" for="brand@(safeBrandId)">@brand</label>
+            </div>
+        }
+    }
+    else
+    {
+        <p class="text-muted small mb-0">No brands available yet</p>
+    }
+</div>
+
+<!-- Color Filter -->
+<div class="mb-4">
+    <h6 class="fw-bold mb-3">Color</h6>
+    @if (dynamicColors.Any())
+    {
+        <div class="d-flex flex-wrap">
+            @foreach (var color in dynamicColors)
+            {
+                var safeColorId = System.Text.RegularExpressions.Regex.Replace(color, "[^a-zA-Z0-9]", "");
+                var isChecked = selectedColors.Any(c => c.Equals(color, StringComparison.OrdinalIgnoreCase));
+                var cssColor = color.Replace(" ", "").ToLowerInvariant();
+                <div class="form-check me-3 mb-2">
+                    <input class="form-check-input color-filter desktop-color-filter"
+                           type="checkbox"
+                           id="color@(safeColorId)"
+                           value="@color"
+                           @(isChecked ? "checked" : "")>
+                    <input class="form-check-input color-filter mobile-color-filter d-none d-lg-none"
+                           type="checkbox"
+                           id="mobileColor@(safeColorId)"
+                           value="@color"
+                           @(isChecked ? "checked" : "")>
+                    <label class="form-check-label d-flex align-items-center" for="color@(safeColorId)">
+                        <span class="color-box me-2" style="background-color: @cssColor; width: 20px; height: 20px; border: 1px solid #ddd; display: inline-block; border-radius: 3px;"></span>
+                        @color
+                    </label>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <p class="text-muted small mb-0">No colors available yet</p>
+    }
+</div>
+
+<!-- Rating Filter -->
+<div class="mb-4">
+    <h6 class="fw-bold mb-3">Rating</h6>
+    <div class="form-check mb-2">
+        <input class="form-check-input rating-filter desktop-rating-filter"
+               type="radio"
+               name="rating"
+               id="ratingAll"
+               value="0"
+               @(ViewBag.SelectedRating == 0 ? "checked" : "")>
+        <input class="form-check-input rating-filter mobile-rating-filter d-none d-lg-none"
+               type="radio"
+               name="ratingMobile"
+               id="mobileRatingAll"
+               value="0"
+               @(ViewBag.SelectedRating == 0 ? "checked" : "")>
+        <label class="form-check-label" for="ratingAll">All Ratings</label>
+    </div>
+    <div class="form-check mb-2">
+        <input class="form-check-input rating-filter desktop-rating-filter"
+               type="radio"
+               name="rating"
+               id="rating4"
+               value="4"
+               @(ViewBag.SelectedRating == 4 ? "checked" : "")>
+        <input class="form-check-input rating-filter mobile-rating-filter d-none d-lg-none"
+               type="radio"
+               name="ratingMobile"
+               id="mobileRating4"
+               value="4"
+               @(ViewBag.SelectedRating == 4 ? "checked" : "")>
+        <label class="form-check-label" for="rating4">
+            <span class="rating">
+                <i class="fas fa-star"></i>
+                <i class="fas fa-star"></i>
+                <i class="fas fa-star"></i>
+                <i class="fas fa-star"></i>
+                <i class="far fa-star"></i> & Above
+            </span>
+        </label>
+    </div>
+    <div class="form-check mb-2">
+        <input class="form-check-input rating-filter desktop-rating-filter"
+               type="radio"
+               name="rating"
+               id="rating3"
+               value="3"
+               @(ViewBag.SelectedRating == 3 ? "checked" : "")>
+        <input class="form-check-input rating-filter mobile-rating-filter d-none d-lg-none"
+               type="radio"
+               name="ratingMobile"
+               id="mobileRating3"
+               value="3"
+               @(ViewBag.SelectedRating == 3 ? "checked" : "")>
+        <label class="form-check-label" for="rating3">
+            <span class="rating">
+                <i class="fas fa-star"></i>
+                <i class="fas fa-star"></i>
+                <i class="fas fa-star"></i>
+                <i class="far fa-star"></i>
+                <i class="far fa-star"></i> & Above
+            </span>
+        </label>
+    </div>
+</div>

@@ -1,0 +1,17 @@
+@inject Trendora.Services.ISiteSettingsService SiteSettingsService
+@{
+    var siteSettings = SiteSettingsService.GetSettings();
+}
+<section class="hero-section" style="background: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.5)), url('@siteSettings.BackgroundImageUrl'); background-size: cover; background-position: center;">
+    <div class="container">
+        <h1 class="display-4 fw-bold mb-3">@siteSettings.HeroTitle</h1>
+        <p class="lead mb-4">@siteSettings.BrandTagline</p>
+        <a href="/Explore/" class="btn btn-light btn-lg px-4">@siteSettings.HeroButtonText</a>
+    </div>
+</section>
+<div class="announcement-banner" id="announcementBanner">
+    <div class="announcement-text">
+        <i class="fas fa-bell announcement-icon"></i>
+        <span class="pulse-text" id="announcement">@siteSettings.AnnouncementText</span>
+    </div>
+</div>

@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Allow: /Explore
+Allow: /NewArrivals
+Allow: /Sale
+Allow: /Contact
+
+Disallow: /Admin
+Disallow: /Account
+Disallow: /Cart
+Disallow: /Checkout
+Disallow: /Identity
+
+Sitemap: /sitemap.xml
