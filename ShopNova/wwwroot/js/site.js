@@ -802,6 +802,218 @@
         return div.innerHTML;
     }
 
+    function getColorCode(colorName) {
+        const colors = {
+            'black': '#000000',
+            'white': '#ffffff',
+            'blue': '#0000ff',
+            'red': '#ff0000',
+            'green': '#008000',
+            'yellow': '#ffff00',
+            'purple': '#800080',
+            'pink': '#ffc0cb',
+            'orange': '#ffa500',
+            'brown': '#a52a2a',
+            'gray': '#808080',
+            'grey': '#808080',
+            'dark grey': '#333333',
+            'navy': '#001f3f',
+            'cyan': '#00ffff',
+            'magenta': '#ff00ff',
+            'maroon': '#800000',
+            'olive': '#808000',
+            'teal': '#008080',
+            'beige': '#f5f5dc',
+            'silver': '#c0c0c0',
+            'gold': '#ffd700',
+            'tan': '#d2b48c',
+            'khaki': '#c3b091'
+        };
+        return colors[(colorName || '').toLowerCase()] || '#cccccc';
+    }
+
+    // Shared Product Detail Modal opener (used on Home Featured & Trending cards and reusable anywhere)
+    window.openProductDetailModal = function (product, currency = 'Rs', isAdmin = false) {
+        if (!product) return;
+
+        // Clean up any stale modal or backdrop before opening
+        const existingModal = document.getElementById('sharedProductDetailModal');
+        if (existingModal) {
+            const oldInstance = bootstrap.Modal.getInstance(existingModal);
+            if (oldInstance) oldInstance.dispose();
+            existingModal.remove();
+        }
+        cleanupModalBackdrop();
+
+        const priceVal = Number(product.price || 0);
+        const origVal = Number(product.originalPrice || 0);
+        const ratingVal = Number(product.rating || 0);
+        const stockVal = Number.isFinite(Number(product.quantity)) ? Number(product.quantity) : 0;
+
+        const formattedPrice = `${escapeHtml(currency)} ${priceVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        const formattedOrigPrice = `${escapeHtml(currency)} ${origVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+        const sizeOptions = product.size
+            ? product.size.split(',').map(s => s.trim()).filter(Boolean).map(size =>
+                `<span class="size-option" data-size="${escapeHtml(size)}" style="display:inline-block;padding:4px 12px;border:1px solid #ccc;border-radius:6px;cursor:pointer;font-size:0.85rem;">${escapeHtml(size)}</span>`
+            ).join('')
+            : '';
+
+        const colorOptions = product.color
+            ? product.color.split(',').map(c => c.trim()).filter(Boolean).map(color => {
+                const colorCode = getColorCode(color);
+                return `<span class="color-option" style="background-color:${colorCode};border:2px solid #ddd;width:30px;height:30px;display:inline-block;border-radius:50%;cursor:pointer;transition:all 0.2s;" data-color="${escapeHtml(color)}" title="${escapeHtml(color)}"></span>`;
+            }).join('')
+            : '';
+
+        const stockHtml = stockVal > 0
+            ? `<small class="text-success fw-semibold d-block mt-1"><i class="fas fa-check-circle me-1"></i>${stockVal} items in stock</small>`
+            : `<small class="text-danger fw-semibold d-block mt-1"><i class="fas fa-times-circle me-1"></i>Out of Stock</small>`;
+
+        const modalHTML = `
+        <div class="modal fade product-modal" id="sharedProductDetailModal" tabindex="-1" aria-labelledby="sharedProductDetailModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+                <div class="modal-content">
+                    <div class="modal-header bg-light border-bottom">
+                        <h5 class="modal-title fw-bold" id="sharedProductDetailModalLabel">${escapeHtml(product.name)}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row g-4">
+                            <div class="col-md-6">
+                                <div class="position-relative">
+                                    <img src="${product.imagePath ? escapeHtml(product.imagePath) : 'https://via.placeholder.com/500x400?text=No+Image'}"
+                                         class="modal-product-img w-100 rounded" alt="${escapeHtml(product.name)}">
+                                </div>
+                                ${product.isNew || product.isSale ? `
+                                <div class="mt-2">
+                                    ${product.isNew ? '<span class="badge bg-success me-2">New Arrival</span>' : ''}
+                                    ${product.isSale ? '<span class="badge bg-danger">On Sale</span>' : ''}
+                                </div>
+                                ` : ''}
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    ${origVal > 0 && priceVal < origVal
+                                        ? `<h3 class="text-primary fw-bold">${formattedPrice} <small class="text-muted fs-6"><del>${formattedOrigPrice}</del></small></h3>`
+                                        : `<h3 class="text-primary fw-bold">${formattedPrice}</h3>`
+                                    }
+                                </div>
+                                <div class="mb-3">
+                                    <p class="text-muted small mb-1">Brand: <strong class="text-dark">${escapeHtml(product.brand || 'General')}</strong></p>
+                                    <p class="text-muted small mb-1">Category: <strong class="text-dark">${escapeHtml(product.categoryName || 'General')}</strong></p>
+                                    ${product.gender ? `<p class="text-muted small mb-1">For: <strong class="text-dark">${escapeHtml(product.gender)}</strong></p>` : ''}
+                                    <div class="rating mt-1">
+                                        ${getRatingStars(ratingVal)}
+                                        <span class="ms-2 badge bg-light text-dark">${ratingVal.toFixed(1)}</span>
+                                    </div>
+                                </div>
+                                <div class="mb-3">
+                                    <p class="mb-0 text-secondary">${escapeHtml(product.description || 'No description available.')}</p>
+                                </div>
+                                ${sizeOptions ? `
+                                <div class="mb-3">
+                                    <label class="fw-bold small mb-2 d-block">Available Sizes:</label>
+                                    <div class="size-options d-flex flex-wrap gap-2">${sizeOptions}</div>
+                                </div>
+                                ` : ''}
+                                ${colorOptions ? `
+                                <div class="mb-3">
+                                    <label class="fw-bold small mb-2 d-block">Available Colors:</label>
+                                    <div class="color-options d-flex flex-wrap gap-2">${colorOptions}</div>
+                                </div>
+                                ` : ''}
+                                <div class="mb-4">
+                                    ${!isAdmin && stockVal > 0 ? `
+                                    <label class="fw-bold small mb-2 d-block">Quantity:</label>
+                                    <div class="input-group" style="max-width: 140px;">
+                                        <button class="btn btn-outline-secondary quantity-minus" type="button">−</button>
+                                        <input type="text" class="form-control text-center quantity-input" value="1"
+                                               data-product-id="${product.productId}"
+                                               data-max-stock="${stockVal}" readonly>
+                                        <button class="btn btn-outline-secondary quantity-plus" type="button">+</button>
+                                    </div>
+                                    ` : ''}
+                                    ${stockHtml}
+                                </div>
+                                <div class="d-grid gap-2">
+                                    ${!isAdmin ? (stockVal > 0 ? `
+                                    <button class="btn btn-dark btn-lg add-to-cart-from-modal"
+                                            data-product-id="${product.productId}"
+                                            data-product-name="${escapeHtml(product.name)}">
+                                        <i class="fas fa-shopping-cart me-2"></i> Add to Cart
+                                    </button>
+                                    ` : `
+                                    <button class="btn btn-secondary btn-lg" disabled>Out of Stock</button>
+                                    `) : ''}
+                                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>`;
+
+        document.body.insertAdjacentHTML('beforeend', modalHTML);
+        const modalEl = document.getElementById('sharedProductDetailModal');
+
+        // Size & color selectors
+        const sizeEls = modalEl.querySelectorAll('.size-option');
+        sizeEls.forEach(opt => {
+            opt.addEventListener('click', function () {
+                sizeEls.forEach(o => { o.classList.remove('active'); o.style.backgroundColor = ''; o.style.color = ''; });
+                this.classList.add('active');
+                this.style.backgroundColor = '#000';
+                this.style.color = '#fff';
+            });
+        });
+
+        const colorEls = modalEl.querySelectorAll('.color-option');
+        colorEls.forEach(opt => {
+            opt.addEventListener('click', function () {
+                colorEls.forEach(o => { o.classList.remove('active'); o.style.border = '2px solid #ddd'; });
+                this.classList.add('active');
+                this.style.border = '3px solid #000';
+            });
+        });
+
+        // Quantity controls
+        const minusBtn = modalEl.querySelector('.quantity-minus');
+        const plusBtn = modalEl.querySelector('.quantity-plus');
+        const qtyInput = modalEl.querySelector('.quantity-input');
+        if (minusBtn && qtyInput) {
+            minusBtn.addEventListener('click', () => {
+                const v = parseInt(qtyInput.value, 10) || 1;
+                if (v > 1) qtyInput.value = v - 1;
+            });
+        }
+        if (plusBtn && qtyInput) {
+            plusBtn.addEventListener('click', () => {
+                const v = parseInt(qtyInput.value, 10) || 1;
+                const max = parseInt(qtyInput.dataset.maxStock || '1', 10);
+                if (v < max) qtyInput.value = v + 1;
+            });
+        }
+
+        // Add to cart button
+        const addBtn = modalEl.querySelector('.add-to-cart-from-modal');
+        if (addBtn) {
+            addBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                const qty = qtyInput ? parseInt(qtyInput.value, 10) || 1 : 1;
+                const size = modalEl.querySelector('.size-option.active')?.dataset.size || null;
+                const color = modalEl.querySelector('.color-option.active')?.dataset.color || null;
+                window.addToCart(product.productId, product.name, qty, size, color, e);
+                const instance = bootstrap.Modal.getInstance(modalEl);
+                if (instance) instance.hide();
+            });
+        }
+
+        const modalInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
+        modalInstance.show();
+    };
+
     // Initialize modals when DOM is loaded
     document.addEventListener('DOMContentLoaded', function () {
         console.log('Initializing modals on page load...');

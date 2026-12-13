@@ -274,8 +274,10 @@
             editStatusSelect.value = safeIsSale === 'true' ? 'sale' : (safeIsNew === 'true' ? 'new' : 'simple');
         }
 
-        // Update image preview
+        // Update image preview & URL field
         const imagePreview = document.getElementById('currentImagePreview');
+        const editImagePathInput = document.getElementById('editImagePath');
+        if (editImagePathInput) editImagePathInput.value = safeImagePath;
         if (safeImagePath) {
             imagePreview.innerHTML = `
                 <div class="d-flex align-items-center mb-2">
@@ -484,6 +486,8 @@
         document.getElementById('editCatIsActive').value = isActive;
         document.getElementById('editCatIsNew').value = isNew;
         document.getElementById('editCatIsSale').value = isSale;
+        const editCatImageInput = document.getElementById('editCatImagePath');
+        if (editCatImageInput) editCatImageInput.value = imagePath;
 
         const preview = document.getElementById('currentCategoryImagePreview');
         if (preview) {

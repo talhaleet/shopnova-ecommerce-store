@@ -127,10 +127,20 @@
         </div>
 
         <div class="col-12">
-            <label class="form-label">Product Image</label>
+            <label class="form-label">Current Product Image</label>
             <div class="mb-2" id="currentImagePreview"></div>
+        </div>
+
+        <div class="col-md-6 col-12">
+            <label class="form-label">Upload New Image (Optional)</label>
             <input type="file" class="form-control" name="ImageFile" accept="image/*">
-            <div class="form-text">Leave empty to keep current image</div>
+            <div class="form-text">Upload a new file to replace current image.</div>
+        </div>
+
+        <div class="col-md-6 col-12">
+            <label class="form-label">Or Product Image URL</label>
+            <input type="text" class="form-control" id="editImagePath" name="ImagePath" placeholder="https://example.com/product-image.jpg">
+            <div class="form-text">Edit or paste an image link (leave as-is to keep current).</div>
         </div>
 
         <div class="col-12">

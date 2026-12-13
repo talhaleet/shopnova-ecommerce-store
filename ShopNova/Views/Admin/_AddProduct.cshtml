@@ -125,9 +125,15 @@
             <input type="hidden" id="addIsSale" name="IsSale" value="false" />
         </div>
 
-        <div class="col-12">
-            <label class="form-label">Product Image</label>
+        <div class="col-md-6 col-12">
+            <label class="form-label">Upload Product Image</label>
             <input type="file" class="form-control" name="ImageFile" accept="image/*">
+        </div>
+
+        <div class="col-md-6 col-12">
+            <label class="form-label">Or Product Image URL</label>
+            <input type="url" class="form-control" name="ImagePath" placeholder="https://example.com/product-image.jpg">
+            <div class="form-text">Upload a file or paste an image link.</div>
         </div>
 
         <div class="col-12">

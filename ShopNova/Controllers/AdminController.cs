@@ -157,6 +157,10 @@ namespace Trendora.Controllers
                     {
                         product.ImagePath = Helper.SaveImage(ImageFile, "Products");
                     }
+                    else if (!string.IsNullOrWhiteSpace(product.ImagePath))
+                    {
+                        product.ImagePath = product.ImagePath.Trim();
+                    }
 
                     _productRepository.AddProduct(product);
                     if (isAjax) return Json(new { success = true, message = "Product added successfully!" });
@@ -211,6 +215,10 @@ namespace Trendora.Controllers
                 if (ImageFile != null && ImageFile.Length > 0)
                 {
                     product.ImagePath = Helper.SaveImage(ImageFile, "Products");
+                }
+                else if (!string.IsNullOrWhiteSpace(product.ImagePath))
+                {
+                    product.ImagePath = product.ImagePath.Trim();
                 }
                 else
                 {
@@ -279,6 +287,10 @@ namespace Trendora.Controllers
                     {
                         category.ImagePath = Helper.SaveImage(ImageFile, "Categories");
                     }
+                    else if (!string.IsNullOrWhiteSpace(category.ImagePath))
+                    {
+                        category.ImagePath = category.ImagePath.Trim();
+                    }
 
                     _categoryRepository.AddCategory(category);
                     if (isAjax) return Json(new { success = true, message = "Category added successfully!" });
@@ -341,6 +353,10 @@ namespace Trendora.Controllers
                     if (ImageFile != null && ImageFile.Length > 0)
                     {
                         category.ImagePath = Helper.SaveImage(ImageFile, "Categories");
+                    }
+                    else if (!string.IsNullOrWhiteSpace(category.ImagePath))
+                    {
+                        category.ImagePath = category.ImagePath.Trim();
                     }
                     else
                     {

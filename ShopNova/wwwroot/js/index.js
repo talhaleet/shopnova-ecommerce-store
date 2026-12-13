@@ -1,4 +1,4 @@
-﻿// Auto-scrolling categories functionality
+// Auto-scrolling categories functionality
 document.addEventListener('DOMContentLoaded', function () {
     const track = document.getElementById('categoriesTrack');
     const cards = document.querySelectorAll('.category-card');
@@ -6,11 +6,13 @@ document.addEventListener('DOMContentLoaded', function () {
     const scrollLeftBtn = document.getElementById('scrollLeft');
     const scrollRightBtn = document.getElementById('scrollRight');
 
+    if (!track || !cards.length) return;
+
     // Calculate how many cards to show at once based on screen width
     function getCardsPerView() {
-        if (window.innerWidth < 768) return 1;    // Mobile: 1 card
-        if (window.innerWidth < 992) return 2;    // Tablet: 2 cards
-        return 3;                                 // Desktop: 3 cards
+        if (window.innerWidth < 768) return 2;    // Mobile: 2 cards
+        if (window.innerWidth < 992) return 3;    // Tablet: 3 cards
+        return 4;                                 // Desktop: 4 cards
     }
 
     let cardsPerView = getCardsPerView();
@@ -38,9 +40,16 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Update track position with smooth transition
     function updateTrackPosition() {
-        const cardWidth = cards[0].offsetWidth + 20; // card width + gap
+        const viewport = track.parentElement;
+        const containerWidth = viewport ? viewport.clientWidth : track.clientWidth;
+        const trackStyle = window.getComputedStyle(track);
+        const gap = parseFloat(trackStyle.columnGap || trackStyle.gap) || 0;
+        const cardWidth = cards[0].getBoundingClientRect().width + gap;
+        const maxTranslate = Math.max(0, track.scrollWidth - containerWidth);
+        const targetTranslate = Math.min(currentPosition * cardWidth * cardsPerView, maxTranslate);
+
         track.style.transition = 'transform 0.5s ease-in-out';
-        track.style.transform = `translateX(-${currentPosition * cardWidth * cardsPerView}px)`;
+        track.style.transform = `translateX(-${Math.round(targetTranslate)}px)`;
 
         // Update active indicator
         const indicators = document.querySelectorAll('.category-indicator');
@@ -130,15 +139,15 @@ document.addEventListener('DOMContentLoaded', function () {
         isScrollingForward = true; // Set direction to forward
     });
 
-    // Handle window resize
+    // Handle window resize (recalculate on any width change so mobile alignment never drifts)
     window.addEventListener('resize', () => {
         const newCardsPerView = getCardsPerView();
         if (newCardsPerView !== cardsPerView) {
             cardsPerView = newCardsPerView;
             createIndicators();
             currentPosition = 0; // Reset to first slide
-            updateTrackPosition();
         }
+        updateTrackPosition();
     });
 
     // Pause auto-scroll on hover

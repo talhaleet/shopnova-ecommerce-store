@@ -48,10 +48,20 @@
         </div>
 
         <div class="col-12">
-            <label class="form-label">Category Image</label>
+            <label class="form-label">Current Category Image</label>
             <div class="mb-2" id="currentCategoryImagePreview"></div>
+        </div>
+
+        <div class="col-md-6 col-12">
+            <label class="form-label">Upload New Image (Optional)</label>
             <input type="file" class="form-control" name="ImageFile" accept="image/*">
-            <div class="form-text">Leave empty to keep current image</div>
+            <div class="form-text">Upload a new file to replace current image.</div>
+        </div>
+
+        <div class="col-md-6 col-12">
+            <label class="form-label">Or Category Image URL</label>
+            <input type="text" class="form-control" id="editCatImagePath" name="ImagePath" placeholder="https://example.com/category-image.jpg">
+            <div class="form-text">Edit or paste an image link (leave as-is to keep current).</div>
         </div>
 
         <div class="col-12">

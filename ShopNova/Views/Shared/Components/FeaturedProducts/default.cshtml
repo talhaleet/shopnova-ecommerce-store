@@ -1,44 +1,75 @@
 @model Trendora.Models.ViewModels.HomeViewModel
 @inject Trendora.Services.ISiteSettingsService SiteSettingsService
+@using System.Text.Json
+@using System.Text.Encodings.Web
 @{
     var currency = SiteSettingsService.GetSettings().CurrencySymbol;
+    var isAdmin = User.IsInRole("Admin");
 }
 
 <section class="py-5 bg-light">
     <div class="container">
-        <h2 class="text-center mb-5">@Model.title</h2>
-        <div class="row g-4">
-            @if (Model != null )
+        <h2 class="text-center mb-4 mb-md-5">@Model.title</h2>
+        <div class="row g-2 g-md-4">
+            @if (Model != null && Model.FeaturedProducts != null && Model.FeaturedProducts.Any())
             {
                 foreach (var product in Model.FeaturedProducts)
                 {
-                    <div class="col-md-6 col-lg-3">
-                        <div class="card product-card shadow-sm">
+                    var productPayload = JsonSerializer.Serialize(new
+                    {
+                        productId = product.ProductId,
+                        name = product.Name ?? "",
+                        brand = product.Brand ?? "",
+                        categoryName = !string.IsNullOrWhiteSpace(product.CategoryName) ? product.CategoryName : (product.Category?.Name ?? "General"),
+                        description = product.Description ?? "",
+                        price = product.Price,
+                        originalPrice = product.OriginalPrice,
+                        rating = product.Rating,
+                        quantity = product.Quantity,
+                        size = product.Size ?? "",
+                        color = product.Color ?? "",
+                        gender = product.Gender ?? "",
+                        imagePath = product.ImagePath ?? "",
+                        isNew = product.IsNew,
+                        isSale = product.IsSale
+                    });
 
-                            <img src="@(string.IsNullOrEmpty(product.ImagePath)
-                                                                                                              ? "https://images.unsplash.com/photo-1581044777550-4cfa60707c03?auto=format&fit=crop&w=600&q=80"
-                                                                                                              : product.ImagePath)"
-                         class="card-img-top product-img"
-                         alt="@product.Name" />
+                    <div class="col-6 col-md-4 col-lg-3">
+                        <div class="card product-card shadow-sm h-100">
 
-                            <div class="card-body">
-                                <h5 class="card-title">@product.Name</h5>
-                                <p class="card-text text-primary fw-bold">@currency @product.Price.ToString("N2")</p>
+                            <div class="position-relative">
+                                <img src="@(string.IsNullOrEmpty(product.ImagePath)
+                                        ? "https://images.unsplash.com/photo-1581044777550-4cfa60707c03?auto=format&fit=crop&w=600&q=80"
+                                        : product.ImagePath)"
+                                     class="card-img-top product-img"
+                                     alt="@product.Name" />
 
-                        @if (product.Quantity <= 0)
+                                @if (product.IsSale)
                                 {
-                                    <span class="badge bg-danger mb-2">Out of Stock</span>
+                                    <div class="position-absolute top-0 start-0 m-2">
+                                        <span class="badge bg-danger">SALE</span>
+                                    </div>
                                 }
-                                else if (product.Quantity < 10)
+
+                                @if (product.IsNew)
                                 {
-                                    <span class="badge bg-warning mb-2">Low Stock</span>
+                                    <div class="position-absolute top-0 end-0 m-2">
+                                        <span class="badge bg-success">NEW</span>
+                                    </div>
+                                }
+                            </div>
+
+                            <div class="card-body d-flex flex-column">
+                                <h5 class="card-title">@product.Name</h5>
+                                @if (!string.IsNullOrWhiteSpace(product.Brand))
+                                {
+                                    <p class="card-text text-muted small mb-1">@product.Brand</p>
                                 }
 
                                 <div class="rating mb-2">
                                     @{
                                         int stars = (int)Math.Round(product.Rating);
                                     }
-
                                     @for (int i = 1; i <= 5; i++)
                                     {
                                         if (i <= stars)
@@ -50,35 +81,53 @@
                                             <i class="far fa-star text-warning"></i>
                                         }
                                     }
-
-                                    <small class="text-muted ms-2">(@product.Rating.ToString("0.0"))</small>
+                                    <small class="text-muted ms-1">(@product.Rating.ToString("0.0"))</small>
                                 </div>
 
+                                <div class="mb-2 mt-auto">
+                                    @if (product.OriginalPrice > 0 && product.Price < product.OriginalPrice)
+                                    {
+                                        <span class="price text-primary fw-bold">@currency @product.Price.ToString("N2")</span>
+                                        <span class="original-price text-muted small ms-1"><del>@currency @product.OriginalPrice.ToString("N2")</del></span>
+                                    }
+                                    else
+                                    {
+                                        <span class="price text-primary fw-bold">@currency @product.Price.ToString("N2")</span>
+                                    }
+                                </div>
 
+                                @if (product.Quantity <= 0)
+                                {
+                                    <span class="badge bg-danger mb-2 align-self-start">Out of Stock</span>
+                                }
+                                else if (product.Quantity < 10)
+                                {
+                                    <span class="badge bg-warning text-dark mb-2 align-self-start">Low Stock</span>
+                                }
 
-
-                                <form method="get" action="/Explore/">
-
-                                    <button type="submit" class="btn btn-dark w-100">Shop Now</button>
-
-                                </form>
-
-
+                                <div class="d-grid gap-2 mt-2">
+                                    <button type="button"
+                                            class="btn btn-outline-dark btn-view-details-home"
+                                            data-product="@productPayload">
+                                        View Details
+                                    </button>
+                                    @if (!isAdmin)
+                                    {
+                                        if (product.Quantity > 0)
+                                        {
+                                            <button type="button"
+                                                    class="btn btn-dark btn-add-to-cart"
+                                                    onclick="addToCart(@product.ProductId, '@Html.Raw(JavaScriptEncoder.Default.Encode(product.Name ?? ""))', 1, null, null, event)">
+                                                <i class="fas fa-shopping-cart"></i> Add to Cart
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="btn btn-secondary w-100" disabled>Out of Stock</button>
+                                        }
+                                    }
+                                </div>
                             </div>
-
-                            @if (product.IsSale)
-                            {
-                                <div class="position-absolute top-0 start-0 m-2">
-                                    <span class="badge bg-danger">SALE</span>
-                                </div>
-                            }
-
-                            @if (product.IsNew)
-                            {
-                                <div class="position-absolute top-0 end-0 m-2">
-                                    <span class="badge bg-success">NEW</span>
-                                </div>
-                            }
                         </div>
                     </div>
                 }
@@ -86,9 +135,33 @@
             else
             {
                 <div class="col-12 text-center">
-                    <p>No @(Model.title) products available.</p>
+                    <p>No @(Model?.title) available.</p>
                 </div>
             }
         </div>
     </div>
 </section>
+
+<script>
+    (function () {
+        if (window.__homeProductModalInit) return;
+        window.__homeProductModalInit = true;
+
+        const homeCurrency = @Html.Raw(JsonSerializer.Serialize(currency));
+        const homeIsAdmin = @(isAdmin ? "true" : "false");
+
+        document.addEventListener('click', function (e) {
+            const btn = e.target.closest('.btn-view-details-home');
+            if (!btn) return;
+            e.preventDefault();
+            try {
+                const product = JSON.parse(btn.getAttribute('data-product') || '{}');
+                if (typeof window.openProductDetailModal === 'function') {
+                    window.openProductDetailModal(product, homeCurrency, homeIsAdmin);
+                }
+            } catch (err) {
+                console.error('Failed to open product details:', err);
+            }
+        });
+    })();
+</script>

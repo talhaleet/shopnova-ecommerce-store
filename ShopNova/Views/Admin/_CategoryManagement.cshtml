@@ -84,9 +84,15 @@
                 <textarea class="form-control" name="Description" rows="3" required></textarea>
             </div>
 
-            <div class="col-12">
-                <label class="form-label">Category Image</label>
+            <div class="col-md-6 col-12">
+                <label class="form-label">Upload Category Image</label>
                 <input type="file" class="form-control" name="ImageFile" accept="image/*">
+            </div>
+
+            <div class="col-md-6 col-12">
+                <label class="form-label">Or Category Image URL</label>
+                <input type="url" class="form-control" name="ImagePath" placeholder="https://example.com/category-image.jpg">
+                <div class="form-text">Upload a file or paste an image link.</div>
             </div>
 
             <div class="col-12">

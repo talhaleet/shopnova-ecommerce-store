@@ -199,30 +199,35 @@
 
 .announcement-banner {
     width: 100%;
-    height: 40px;
+    min-height: 40px;
+    height: auto;
+    padding: 8px 16px;
     background: linear-gradient(90deg, #000000 0%, #3e3d3d 100%);
- 
-
     color: white;
     display: flex;
     align-items: center;
     justify-content: center;
+    text-align: center;
     position: relative;
     overflow: hidden;
     font-weight: 600;
     font-size: 14px;
-    letter-spacing: 0.5px;
+    line-height: 1.4;
+    letter-spacing: 0.4px;
     z-index: 1020;
 }
 
 .announcement-text {
     display: flex;
     align-items: center;
-    gap: 10px;
+    justify-content: center;
+    gap: 8px;
+    max-width: 100%;
     animation: slideIn 0.5s ease-out;
 }
 
 .announcement-icon {
+    flex-shrink: 0;
     animation: bellRing 2s infinite;
 }
 
@@ -304,20 +309,26 @@
 @media (max-width: 768px) {
     .announcement-banner {
         font-size: 12px;
-        height: 35px;
-        padding: 0 40px;
+        height: auto;
+        min-height: 36px;
+        padding: 8px 14px;
+        line-height: 1.35;
+        letter-spacing: 0.2px;
         text-align: center;
     }
 
     .announcement-text {
-        gap: 5px;
+        gap: 6px;
     }
 }
 
 @media (max-width: 480px) {
     .announcement-banner {
         font-size: 11px;
-        height: 40px;
+        height: auto;
+        min-height: 34px;
+        padding: 7px 12px;
+        line-height: 1.35;
     }
 }
 
@@ -743,5 +754,173 @@ img, video {
     [id^="productModal_"] .modal-title {
         font-size: 1.05rem;
         word-break: break-word;
+    }
+}
+
+
+/* =========================================================
+   Mobile Ecommerce Standards (2-Col Grid & Compact Scale)
+   ========================================================= */
+@media (max-width: 767.98px) {
+    /* Compact Hero & Collection Banners */
+    .hero-section,
+    .explore-hero,
+    .sale-hero,
+    .new-arrivals-hero {
+        padding: 52px 14px !important;
+    }
+
+    .hero-section h1,
+    .explore-hero h1,
+    .sale-hero h1,
+    .new-arrivals-hero h1 {
+        font-size: 1.5rem !important;
+        margin-bottom: 0.5rem !important;
+    }
+
+    .hero-section .lead,
+    .explore-hero .lead,
+    .sale-hero .lead,
+    .new-arrivals-hero .lead {
+        font-size: 0.88rem !important;
+        margin-bottom: 1rem !important;
+    }
+
+    .hero-section .btn-lg {
+        padding: 0.45rem 1.25rem !important;
+        font-size: 0.9rem !important;
+    }
+
+    /* Compact Section Headings */
+    h2, .h2 {
+        font-size: 1.3rem !important;
+    }
+
+    h3, .h3 {
+        font-size: 1.15rem !important;
+    }
+
+    /* Compact 2-Column Product Cards on Phones */
+    .product-card {
+        border-radius: 10px !important;
+    }
+
+    .product-card .product-img,
+    .product-card .card-img-top {
+        height: 150px !important;
+        object-fit: cover !important;
+    }
+
+    .product-card .card-body {
+        padding: 0.6rem !important;
+    }
+
+    .product-card .card-title {
+        font-size: 0.82rem !important;
+        line-height: 1.25 !important;
+        margin-bottom: 0.25rem !important;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        min-height: 2.05rem;
+    }
+
+    .product-card .card-text,
+    .product-card .price {
+        font-size: 0.85rem !important;
+        margin-bottom: 0.25rem !important;
+    }
+
+    .product-card .original-price {
+        font-size: 0.72rem !important;
+    }
+
+    .product-card .rating {
+        font-size: 0.72rem !important;
+        margin-bottom: 0.35rem !important;
+    }
+
+    .product-card .badge,
+    .product-card .product-badge {
+        font-size: 0.65rem !important;
+        padding: 0.2rem 0.45rem !important;
+    }
+
+    .product-card .d-grid {
+        gap: 0.35rem !important;
+        margin-top: 0.45rem !important;
+    }
+
+    .product-card .btn {
+        font-size: 0.74rem !important;
+        padding: 0.32rem 0.45rem !important;
+        border-radius: 6px !important;
+    }
+
+    /* Compact Category Cards */
+    .category-card img {
+        height: 120px !important;
+        object-fit: cover !important;
+    }
+
+    .category-card .card-body {
+        padding: 0.6rem !important;
+    }
+
+    .category-card .card-title {
+        font-size: 0.88rem !important;
+        margin-bottom: 0.2rem !important;
+    }
+
+    .category-card .card-text {
+        font-size: 0.75rem !important;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    /* Compact WhatsApp Floating Button on Mobile */
+    .whatsapp-float {
+        width: 42px !important;
+        height: 42px !important;
+        font-size: 19px !important;
+        bottom: 14px !important;
+        right: 14px !important;
+    }
+
+    .whatsapp-tooltip {
+        display: none !important;
+    }
+
+    /* Compact Announcement Banner */
+    .announcement-banner {
+        height: auto !important;
+        min-height: 34px !important;
+        padding: 8px 12px !important;
+        font-size: 0.72rem !important;
+        line-height: 1.35 !important;
+        letter-spacing: 0.2px !important;
+    }
+
+    .announcement-text {
+        gap: 6px !important;
+        align-items: flex-start !important;
+    }
+
+    .announcement-icon {
+        margin-top: 2px;
+        font-size: 0.75rem;
+    }
+
+    /* Compact Navbar Brand & Buttons */
+    .navbar {
+        padding-top: 0.4rem !important;
+        padding-bottom: 0.4rem !important;
+    }
+
+    .navbar-brand {
+        font-size: 1.25rem !important;
     }
 }

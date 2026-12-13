@@ -1,5 +1,31 @@
 @model IEnumerable<Trendora.Models.Product>
+@inject Trendora.Services.ISiteSettingsService SiteSettingsService
+@{
+    var currencySymbol = SiteSettingsService.GetSettings().CurrencySymbol;
+    var isAdminUser = User.IsInRole("Admin");
+    var serializedInitialProducts = (Model ?? Enumerable.Empty<Trendora.Models.Product>()).Select(p => new
+    {
+        productId = p.ProductId,
+        name = p.Name ?? "",
+        brand = p.Brand ?? "",
+        categoryName = !string.IsNullOrWhiteSpace(p.CategoryName) ? p.CategoryName : (p.Category?.Name ?? "Uncategorized"),
+        description = p.Description ?? "",
+        price = p.Price,
+        originalPrice = p.OriginalPrice,
+        rating = p.Rating,
+        quantity = p.Quantity,
+        size = p.Size ?? "",
+        color = p.Color ?? "",
+        gender = p.Gender ?? "",
+        imagePath = p.ImagePath ?? "",
+        isNew = p.IsNew,
+        isSale = p.IsSale
+    });
+}
 <script>
+    const CURRENCY_SYMBOL = @Html.Raw(Json.Serialize(currencySymbol));
+    const IS_ADMIN_USER = @(isAdminUser ? "true" : "false");
+    const INITIAL_SERVER_PRODUCTS = @Html.Raw(Json.Serialize(serializedInitialProducts));
 
     const DEFAULT_MAX_PRICE = parseInt(document.getElementById('priceSlider')?.getAttribute('max') || '50000', 10);
     let currentPage = @(ViewBag.Page ?? 1);
@@ -45,45 +71,14 @@
     });
 
     function storeInitialProductData() {
-        // Extract product data from initial page load
-        document.querySelectorAll('.product-card').forEach(card => {
-            const productId = card.querySelector('.btn-view-details')?.getAttribute('data-bs-target')?.replace('#productModal_', '');
-            if (productId) {
-                const title = card.querySelector('.card-title')?.textContent || '';
-                const brand = card.querySelector('.card-text.text-muted')?.textContent || '';
-                const priceText = card.querySelector('.price')?.textContent || '$0';
-                const price = parseFloat(priceText.replace('$', ''));
-
-                const originalPriceText = card.querySelector('.original-price del')?.textContent;
-                const originalPrice = originalPriceText ? parseFloat(originalPriceText.replace('$', '')) : 0;
-
-                const ratingText = card.querySelector('.rating .text-muted')?.textContent?.match(/\(([0-9.]+)\)/)?.[1] || '0';
-                const rating = parseFloat(ratingText);
-
-                const imagePath = card.querySelector('.product-img')?.src || '';
-                const isNew = !!card.querySelector('.product-badge:not(.sale-badge)');
-                const isSale = !!card.querySelector('.sale-badge');
-
-                allProductData[productId] = {
-                    productId: parseInt(productId),
-                    name: title,
-                    brand: brand,
-                    price: price,
-                    originalPrice: originalPrice,
-                    rating: rating,
-                    imagePath: imagePath,
-                    isNew: isNew,
-                    isSale: isSale,
-                    description: '', // Will be filled if available
-                    size: '', // Will be filled if available
-                    color: '', // Will be filled if available
-                    quantity: 10, // Default
-                    categoryName: '' // Will be filled if available
-                };
-            }
-        });
-
-        console.log('Stored initial product data:', allProductData);
+        // Use exact server-side product data so all details (category, description, stock, sizes, colors, gender) are accurate
+        if (Array.isArray(INITIAL_SERVER_PRODUCTS)) {
+            INITIAL_SERVER_PRODUCTS.forEach(p => {
+                if (p && p.productId) {
+                    allProductData[p.productId] = p;
+                }
+            });
+        }
     }
 
     function createInitialModals() {
@@ -584,11 +579,21 @@
             let productsHTML = '';
 
             products.forEach(product => {
-                const ratingStars = getRatingStars(product.rating);
-                const priceDisplay = product.originalPrice > 0 && product.price < product.originalPrice
-                    ? `<span class="price">$${product.price.toFixed(2)}</span>
-    <span class="original-price text-muted"><del>$${product.originalPrice.toFixed(2)}</del></span>`
-                    : `<span class="price">$${product.price.toFixed(2)}</span>`;
+                const ratingStars = getRatingStars(product.rating || 0);
+                const priceVal = Number(product.price || 0);
+                const origVal = Number(product.originalPrice || 0);
+                const stockVal = Number.isFinite(Number(product.quantity)) ? Number(product.quantity) : 0;
+                const priceDisplay = origVal > 0 && priceVal < origVal
+                    ? `<span class="price">${escapeHtml(CURRENCY_SYMBOL)} ${priceVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+    <span class="original-price text-muted"><del>${escapeHtml(CURRENCY_SYMBOL)} ${origVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</del></span>`
+                    : `<span class="price">${escapeHtml(CURRENCY_SYMBOL)} ${priceVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>`;
+
+                const addToCartBtnHtml = IS_ADMIN_USER ? '' : (stockVal > 0
+                    ? `<button class="btn btn-dark btn-add-to-cart"
+                            onclick="addToCart(${product.productId}, '${escapeHtml(product.name).replace(/'/g, "\\'")}')">
+                        <i class="fas fa-shopping-cart"></i> Add to Cart
+                    </button>`
+                    : `<button class="btn btn-secondary w-100" disabled>Out of Stock</button>`);
 
                 const badges = [];
                 if (product.isNew) badges.push('<span class="product-badge">New</span>');
@@ -601,7 +606,7 @@
     <img src="https://via.placeholder.com/300x200?text=No+Image" class="card-img-top product-img" alt="No Image Available">`;
 
                 productsHTML += `
-    <div class="col-md-6 col-lg-4 mb-4">
+    <div class="col-6 col-md-6 col-lg-4 mb-2 mb-md-4">
         <div class="card product-card h-100" data-product-id="${product.productId}">
             <div class="position-relative">
                 ${image}
@@ -612,7 +617,7 @@
                 <p class="card-text text-muted">${escapeHtml(product.brand || '')}</p>
                 <div class="rating mb-2">
                     ${ratingStars}
-                    <span class="text-muted ms-1">(${product.rating.toFixed(1)})</span>
+                    <span class="text-muted ms-1">(${Number(product.rating || 0).toFixed(1)})</span>
                 </div>
                 <div class="d-flex justify-content-between align-items-center mt-auto">
                     <div>${priceDisplay}</div>
@@ -622,10 +627,7 @@
                             data-bs-target="#productModal_${product.productId}">
                         View Details
                     </button>
-                    <button class="btn btn-dark btn-add-to-cart"
-                            onclick="addToCart(${product.productId}, '${escapeHtml(product.name).replace(/'/g, " \\'")}')">
-                        <i class="fas fa-shopping-cart"></i> Add to Cart
-                    </button>
+                    ${addToCartBtnHtml}
                 </div>
             </div>
         </div>
@@ -650,14 +652,25 @@
     }
 
     function createProductModal(product) {
-        const sizeOptions = product.size ? product.size.split(',').map(size =>
-            `<span class="size-option" data-size="${size.trim()}">${size.trim()}</span>`
+        const sizeOptions = product.size ? product.size.split(',').map(s => s.trim()).filter(Boolean).map(size =>
+            `<span class="size-option" data-size="${escapeHtml(size)}">${escapeHtml(size)}</span>`
         ).join('') : '';
 
-        const colorOptions = product.color ? product.color.split(',').map(color => {
-            const colorCode = getColorCode(color.trim());
-            return `<span class="color-option" style="background-color: ${colorCode}; border: 2px solid #ddd; width: 35px; height: 35px; display: inline-block; margin-right: 8px; border-radius: 50%; cursor: pointer; transition: all 0.3s;" data-color="${color.trim()}" title="${color.trim()}"></span>`;
+        const colorOptions = product.color ? product.color.split(',').map(c => c.trim()).filter(Boolean).map(color => {
+            const colorCode = getColorCode(color);
+            return `<span class="color-option" style="background-color: ${colorCode}; border: 2px solid #ddd; width: 32px; height: 32px; display: inline-block; margin-right: 6px; border-radius: 50%; cursor: pointer; transition: all 0.2s;" data-color="${escapeHtml(color)}" title="${escapeHtml(color)}"></span>`;
         }).join('') : '';
+
+        const priceVal = Number(product.price || 0);
+        const origVal = Number(product.originalPrice || 0);
+        const ratingVal = Number(product.rating || 0);
+        const stockVal = Number.isFinite(Number(product.quantity)) ? Number(product.quantity) : 0;
+        const formattedPrice = `${escapeHtml(CURRENCY_SYMBOL)} ${priceVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        const formattedOrigPrice = `${escapeHtml(CURRENCY_SYMBOL)} ${origVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        const categoryDisplay = product.categoryName || 'General';
+        const stockHtml = stockVal > 0
+            ? `<small class="text-success fw-semibold d-block mt-1"><i class="fas fa-check-circle me-1"></i>${stockVal} items in stock</small>`
+            : `<small class="text-danger fw-semibold d-block mt-1"><i class="fas fa-times-circle me-1"></i>Out of Stock</small>`;
 
         const modalHTML = `
     <div class="modal fade product-modal" id="productModal_${product.productId}" tabindex="-1" aria-labelledby="productModal_${product.productId}Label" aria-hidden="true">
@@ -678,44 +691,45 @@
                             </div>
                             ${product.isNew || product.isSale ? `
                             <div class="mt-2">
-                                ${product.isNew ? '<span class="badge bg-success me-2">New</span>' : ''}
-                                ${product.isSale ? '<span class="badge bg-danger">Sale</span>' : ''}
+                                ${product.isNew ? '<span class="badge bg-success me-2">New Arrival</span>' : ''}
+                                ${product.isSale ? '<span class="badge bg-danger">On Sale</span>' : ''}
                             </div>
                             ` : ''}
                         </div>
                         <div class="col-md-6">
                             <div class="mb-3">
-                                ${product.originalPrice > 0 && product.price < product.originalPrice
-                                ? `<h3 class="text-primary fw-bold">$${product.price.toFixed(2)} <small class="text-muted"><del>$${product.originalPrice.toFixed(2)}</del></small></h3>`
-                                : `<h3 class="text-primary fw-bold">$${product.price.toFixed(2)}</h3>`
+                                ${origVal > 0 && priceVal < origVal
+                                ? `<h3 class="text-primary fw-bold">${formattedPrice} <small class="text-muted fs-6"><del>${formattedOrigPrice}</del></small></h3>`
+                                : `<h3 class="text-primary fw-bold">${formattedPrice}</h3>`
                                 }
                             </div>
 
                             <div class="mb-3">
-                                <p class="text-muted small mb-1">Brand: <strong>${escapeHtml(product.brand || 'Unknown')}</strong></p>
-                                <p class="text-muted small mb-1">Category: <strong>${escapeHtml(product.categoryName || 'Uncategorized')}</strong></p>
-                                <div class="rating">
-                                    ${getRatingStars(product.rating)}
-                                    <span class="ms-2 badge bg-light text-dark">${product.rating.toFixed(1)}</span>
+                                <p class="text-muted small mb-1">Brand: <strong class="text-dark">${escapeHtml(product.brand || 'General')}</strong></p>
+                                <p class="text-muted small mb-1">Category: <strong class="text-dark">${escapeHtml(categoryDisplay)}</strong></p>
+                                ${product.gender ? `<p class="text-muted small mb-1">For: <strong class="text-dark">${escapeHtml(product.gender)}</strong></p>` : ''}
+                                <div class="rating mt-1">
+                                    ${getRatingStars(ratingVal)}
+                                    <span class="ms-2 badge bg-light text-dark">${ratingVal.toFixed(1)}</span>
                                 </div>
                             </div>
 
                             <div class="mb-3">
-                                <p>${escapeHtml(product.description || 'No description available.')}</p>
+                                <p class="mb-0 text-secondary">${escapeHtml(product.description || 'No description available.')}</p>
                             </div>
 
-                            ${product.size ? `
+                            ${sizeOptions ? `
                             <div class="mb-3">
-                                <label class="fw-bold mb-2">Available Sizes:</label>
+                                <label class="fw-bold small mb-2 d-block">Available Sizes:</label>
                                 <div class="size-options d-flex flex-wrap gap-2">
                                     ${sizeOptions}
                                 </div>
                             </div>
                             ` : ''}
 
-                            ${product.color ? `
+                            ${colorOptions ? `
                             <div class="mb-3">
-                                <label class="fw-bold mb-2">Available Colors:</label>
+                                <label class="fw-bold small mb-2 d-block">Available Colors:</label>
                                 <div class="color-options d-flex flex-wrap gap-2">
                                     ${colorOptions}
                                 </div>
@@ -723,23 +737,31 @@
                             ` : ''}
 
                             <div class="mb-4">
-                                <label class="fw-bold mb-2">Quantity:</label>
-                                <div class="input-group" style="max-width: 150px;">
+                                ${!IS_ADMIN_USER && stockVal > 0 ? `
+                                <label class="fw-bold small mb-2 d-block">Quantity:</label>
+                                <div class="input-group" style="max-width: 140px;">
                                     <button class="btn btn-outline-secondary quantity-minus" type="button">−</button>
                                     <input type="text" class="form-control text-center quantity-input" value="1"
                                            data-product-id="${product.productId}"
-                                           data-max-stock="${product.quantity || 10}" readonly>
+                                           data-max-stock="${stockVal}" readonly>
                                     <button class="btn btn-outline-secondary quantity-plus" type="button">+</button>
                                 </div>
-                                <small class="text-muted d-block mt-1">${product.quantity || 10} items in stock</small>
+                                ` : ''}
+                                ${stockHtml}
                             </div>
 
                             <div class="d-grid gap-2">
+                                ${!IS_ADMIN_USER ? (stockVal > 0 ? `
                                 <button class="btn btn-dark btn-lg add-to-cart-from-modal"
                                         data-product-id="${product.productId}"
                                         data-product-name="${escapeHtml(product.name)}">
                                     <i class="fas fa-shopping-cart me-2"></i> Add to Cart
                                 </button>
+                                ` : `
+                                <button class="btn btn-secondary btn-lg" disabled>
+                                    Out of Stock
+                                </button>
+                                `) : ''}
                                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
                                     Close
                                 </button>
@@ -760,7 +782,11 @@
             document.body.appendChild(modalsContainer);
         }
 
-        modalsContainer.innerHTML += modalHTML;
+        // Remove stale modal with same ID if any
+        const existing = document.getElementById(`productModal_${product.productId}`);
+        if (existing) existing.remove();
+
+        modalsContainer.insertAdjacentHTML('beforeend', modalHTML);
 
         // Initialize modal controls
         initializeModalForProduct(product.productId);
