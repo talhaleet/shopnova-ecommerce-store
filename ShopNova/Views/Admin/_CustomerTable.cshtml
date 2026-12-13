@@ -157,19 +157,6 @@
                                         <i class="fab fa-whatsapp"></i>
                                     </a>
                                 }
-                                @if (customerOrders.Count == 0)
-                                {
-                                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteCustomer('@c.Id')" title="Delete Customer">
-                                        <i class="fas fa-trash"></i>
-                                    </button>
-                                }
-                                else
-                                {
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled
-                                            title="Customer has @customerOrders.Count order(s)">
-                                        <i class="fas fa-trash"></i>
-                                    </button>
-                                }
                             </div>
                         </td>
                     </tr>
